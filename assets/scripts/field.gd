@@ -14,6 +14,7 @@ var _land_nodes: Array[Node] = [] ## 지형 종류별 땅 블록 묶음(MultiMes
 var hqs: Dictionary = {} ## 살아 있는 본부 위치 → 체력 (여러 개일 수 있다) (기획서 5.5)
 var territory_of: Dictionary = {} ## 본부 위치 → 그 본부 영역 칸 집합 (기획서 5.3)
 var territory: Dictionary = {} ## 모든 본부 영역의 합집합 (겹치면 하나로 이어진다)
+var halted: Dictionary = {} ## 개척자를 생산 중인 도시 칸: 그 영역의 건물·평원은 생산하지 않는다. Battle.settler_jobs를 그대로 가리킨다 (기획서 4장)
 var territory_enabled: bool = false ## true면 건설·생산이 본부 영역 안으로 제한된다. 게임(main.gd)이 켠다 (기획서 5.3)
 var _terr_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _terr_nodes: Array[Node] = []
@@ -161,13 +162,8 @@ func owner_of(c: Vector2i) -> Vector2i:
 	return Vector2i(-999, -999)
 
 
-## 새 본부의 시작 영역: 본부 칸 주변 3x3 중 아직 아무도 차지하지 않은 필드 안 칸. 레벨은 살아 있는 본부 최고 레벨의 절반(최소 1)에서 시작하고
-## 그 레벨만큼 영역을 더 받는다 (기획서 5.3)
+## 새 본부의 시작 영역: 본부 칸 주변 3x3 중 아직 아무도 차지하지 않은 필드 안 칸. 레벨 1, 식량 누적 0에서 시작한다 (기획서 5.3)
 func claim_start(hq_cell: Vector2i) -> void:
-	var best: int = 1
-	for h in hq_level:
-		best = maxi(best, hq_level[h])
-	var lvl: int = maxi(1, best / 2)
 	var set: Dictionary = {}
 	var r: int = Balance.TERRITORY_START_RADIUS
 	for dy in range(-r, r + 1):
@@ -179,9 +175,8 @@ func claim_start(hq_cell: Vector2i) -> void:
 	for h in territory_of:
 		territory_of[h].erase(hq_cell)
 	territory_of[hq_cell] = set
-	hq_level[hq_cell] = lvl
-	hq_food[hq_cell] = Balance.hq_level_food(lvl - 1) if lvl > 1 else 0
-	grow_territory(hq_cell, lvl - 1)
+	hq_level[hq_cell] = 1
+	hq_food[hq_cell] = 0
 	_rebuild_territory()
 
 
@@ -1004,7 +999,7 @@ func _market_bonus(c: Vector2i) -> float:
 func research_income(techs: Dictionary = {}) -> int:
 	var n: float = Balance.HQ_RESEARCH * hqs.size() # 본부마다 +1 (파손돼도 그대로)
 	for c in buildings:
-		if not in_territory(c):
+		if not _counts(c, Vector2i(-999, -999)):
 			continue
 		if buildings[c] == Balance.LIBRARY:
 			n += (Balance.LIBRARY_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
@@ -1054,8 +1049,8 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 ## 생산을 세는 칸인지: owner가 없으면 영역 안, 있으면 그 본부 영역 안
 func _counts(c: Vector2i, owner: Vector2i) -> bool:
 	if owner.x == -999:
-		return in_territory(c)
-	return territory_of.has(owner) and territory_of[owner].has(c)
+		return in_territory(c) and (halted.is_empty() or not halted.has(owner_of(c)))
+	return territory_of.has(owner) and territory_of[owner].has(c) and not halted.has(owner)
 
 
 ## 땅 묶음을 깐다 (테스트가 작은 섬을 만들 때 쓴다). 바다 칸은 땅을 지운다. hq_index 칸에는 도시를 세운다

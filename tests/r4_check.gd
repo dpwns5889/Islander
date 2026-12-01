@@ -25,6 +25,19 @@ func _initialize() -> void:
 	fails += _check(b.queue_settler(hq) and gs.gold == 70 and gs.food == 70, "개척자 생산: 골드 30 · 식량 30")
 	fails += _check(not b.queue_settler(hq), "도시마다 한 번에 1명")
 	fails += _check(b.cancel_settler(hq) and gs.gold == 100 and gs.food == 100, "취소하면 전액 환불")
+	# 생산 중에는 그 도시 영역의 건물·평원이 멈추고 기본 골드·연구수치만 남는다
+	f.territory_enabled = true
+	f.build(Balance.FARM, hq + Vector2i(1, 0))
+	f.build(Balance.LIBRARY, hq + Vector2i(0, 1))
+	var inc0: Vector2i = f.income()
+	var rp0: int = f.research_income()
+	b.queue_settler(hq)
+	fails += _check(inc0.y > 0 and rp0 > Balance.HQ_RESEARCH and f.income() == Vector2i(Balance.HQ_BASE_GOLD, 0) and f.research_income() == Balance.HQ_RESEARCH and f.income({}, hq).y == 0, "개척자 생산 중: 영역 생산 정지, 기본 골드·연구 %s → %s" % [inc0, f.income()])
+	b.cancel_settler(hq)
+	fails += _check(f.income() == inc0 and f.research_income() == rp0, "취소하면 생산이 돌아온다")
+	f.territory_enabled = false
+	gs.gold = 100
+	gs.food = 100
 	b.queue_settler(hq)
 	for _i in 295:
 		b.tick(0.1)

@@ -57,7 +57,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-01</li>
-<li>게임 버전: 0.2.12</li>
+<li>게임 버전: 0.2.13</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -154,10 +154,11 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <h2 id="4">4. 개척자와 도시 확장</h2>
 <ul>
 <li><strong>생산</strong>: 도시를 클릭하면 패널에 "개척자 생산"이 있다. 비용 <strong>식량 30 + 골드 30</strong>, 생산 <strong>30초</strong>, 도시마다 한 번에 1명(<code>SETTLER_COST</code>, <code>SETTLER_TIME</code>). 생산 중에 취소하거나 도시가 무너지면 비용을 모두 돌려준다.</li>
+<li><strong>생산 중 정지</strong>: 개척자를 생산하는 동안 그 도시 <strong>영역 안의 모든 건물</strong>(골드·식량·연구수치)과 <strong>평원 칸 식량</strong>이 생산을 멈춘다. 식량이 멈추니 그 도시의 레벨 누적도 멈춘다. 도시 자체의 기본 골드 +20과 연구수치 +1은 그대로 받는다. 군사 기능(병영·항구·방어탑)과 다른 도시 영역은 영향이 없다.</li>
 <li><strong>비용 증가</strong>: 비용 = 기본 × (1 + 0.5 × (살아 있는 도시 수 − 1)), 반올림(<code>SETTLER_COST_RATE</code>). 문명5처럼 무한 확장을 견제한다.</li>
 <li><strong>조작</strong>: 개척자는 도시 옆에 나온다. 분대 수 상한에 들어가지 않고 숫자키도 없다. 개척자를 <strong>좌클릭</strong>해 고르고 <strong>우클릭</strong>으로 이동하며, 하단 분대 줄 자리에 뜨는 <strong>"도시 세우기"</strong> 버튼으로 정착한다. 조건이 안 맞으면 버튼이 비활성이고 이유를 툴팁으로 보여 준다. 개척자를 고르면 분대 선택이 풀리고, 숫자키로 분대를 고르면 개척자 선택이 풀린다(우클릭은 고른 쪽만 움직인다). 명령이 없으면 그 자리에 서 있다.</li>
 <li><strong>능력치</strong>: 체력 20, 속도 1.5칸/초, 공격하지 않는다(<code>U_SETTLER</code>).</li>
-<li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(레벨·영역은 5.3, 경비병은 없다).</li>
+<li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
 <li><strong>이동</strong>: 땅 위로만 걷고 다른 섬으로는 항구 보트로 건넌다(6장).</li>
 <li><strong>위험</strong>: 해적은 병사와 똑같이 같은 섬의 가장 가까운 아군 유닛(병사·개척자)을 노린다. 개척자는 반격하지 않는다. 죽으면 비용을 돌려받지 못한다.</li>
 <li><strong>도시가 늘면</strong>: 분대 수 상한 +1(6장), 기본 골드 +20과 연구수치 +1(5장), 적 배율 +0.15(6장), 개척자 비용 증가.</li>
@@ -553,7 +554,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>도시 영역</strong>: 시작은 <strong>도시 칸 주변 3x3(9칸)</strong>이고, <strong>그 도시의 레벨이 오를 때마다 영역에 1칸이 더해진다</strong>(땅·물 구분 없음, 맵 밖은 제외).</li>
 <li><strong>확장 모양</strong>: 칸을 더할 때 <strong>60%는 정사각형 우선</strong>, <strong>40%는 무작위</strong>다. 정사각형 우선은 영역의 외곽 사각형(bounding box) 안의 빈 칸을 먼저 채우고, 사각형이 다 차면 짧은 변(같으면 무작위 방향)을 한 줄 늘려 그 줄의 칸을 채운다(3x3 → 3x4 → 4x4 …). 무작위는 영역과 4방향으로 붙은 칸 중 무작위 하나다. 확률은 <code>balance.gd</code>(<code>TERRITORY_SQUARE_CHANCE</code>)에 둔다.</li>
 <li><strong>영역은 겹치지 않는다</strong>: 이미 다른 도시가 차지한 칸은 가져올 수 없다. 새 도시의 3x3도 이미 차지된 칸은 빼고 받고, 확장할 때도 다른 도시 칸은 후보에서 제외한다(<strong>먼저 차지한 쪽이 갖는다</strong>). 붙은 칸이 모두 막히면 그 레벨업의 영역 +1은 없다.</li>
-<li><strong>새 도시의 시작</strong>: 개척자로 세운 도시는 <strong>세우는 순간 살아 있는 도시 중 최고 레벨의 절반(내림, 최소 1)</strong>에서 시작한다. 그 레벨만큼 영역을 받고(3x3에 (레벨 − 1)칸), 식량 누적은 그 레벨의 기준값으로 시작한다.</li>
+<li><strong>새 도시의 시작</strong>: 개척자로 세운 도시는 다른 도시의 레벨과 상관없이 <strong>레벨 1</strong>, 영역 3x3, 식량 누적 0에서 시작한다(0.2.13 전에는 살아 있는 도시 최고 레벨의 절반에서 시작했다).</li>
 <li><strong>영역 안에서만 건설과 생산</strong>이 된다. 영역 밖에는 건물을 지을 수 없고, 영역 밖에 있는 건물과 평원 칸은 골드·식량·연구수치를 내지 못한다. 병영·항구·방어탑의 군사 기능은 영역과 상관없이 그대로다.</li>
 <li>도시가 파괴되면 <strong>그 도시의 영역이 사라진다</strong>. 영역 밖이 된 건물은 남지만 생산만 멈춘다.</li>
 <li><strong>표시</strong>: 영역의 바깥 경계를 노란 선으로 그린다. 도시 영역이 붙으면 합집합의 바깥만 그려서 <strong>경계가 하나로 이어진다</strong>(문명5처럼). 왼쪽 도시 목록에 도시마다 "도시 n Lv · 영역 n칸 · 식량 누적/다음 기준"을 한 줄씩 보여 주고, 누르면 카메라가 그 도시로 간다.</li>
@@ -1423,6 +1424,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.12</td>
 <td>2026-12-01</td>
 <td><strong>이동 명령 즉시 반응</strong><br>- 분대·개척자에게 이동 명령을 내리면 0.5초 경로 주기를 기다리지 않고 바로 새 경로로 움직인다</td>
+</tr>
+<tr>
+<td>0.2.13</td>
+<td>2026-12-01</td>
+<td><strong>개척자 생산 대가, 새 도시 레벨 1</strong><br>- 개척자를 생산하는 30초 동안 그 도시 영역의 건물(골드·식량·연구수치)과 평원 식량이 멈춘다. 도시 기본 골드·연구수치는 그대로. 도시 패널·목록에 "생산 정지" 표시<br>- 개척자로 세운 도시는 최고 레벨의 절반 대신 항상 레벨 1에서 시작</td>
 </tr>
 </tbody>
 </table></main></body></html>

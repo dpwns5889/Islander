@@ -48,6 +48,7 @@ var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left"
 ## 첫 도시를 세운 뒤 한 번 부른다: 시작 경비병(첫 도시가 집)과 이미 있는 항구의 보트 (기획서 2장)
 func setup(f: Field, g: Node) -> void:
 	field = f
+	field.halted = settler_jobs # 같은 딕셔너리를 함께 본다 (기획서 4장)
 	gs = g
 	land_nav = f.nav(false)
 	enemy_nav = f.nav(false, true)

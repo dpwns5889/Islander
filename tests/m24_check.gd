@@ -31,13 +31,13 @@ func _initialize() -> void:
 	for c in g.territory_of[Vector2i(3, 4)]:
 		overlap = overlap or g.territory_of[Vector2i(4, 4)].has(c)
 	fails += _check(not overlap, "확장해도 남의 영역은 가져오지 않는다")
-	# 3. 새 본부는 살아 있는 본부 최고 레벨의 절반에서 시작
+	# 3. 새 본부는 다른 본부 레벨과 상관없이 레벨 1에서 시작
 	var h: Field = _land(15, 15)
 	h.territory_enabled = true
 	_hq(h, Vector2i(3, 3))
 	h.hq_level[Vector2i(3, 3)] = 7
 	_hq(h, Vector2i(11, 11))
-	fails += _check(h.hq_level[Vector2i(11, 11)] == 3 and h.hq_food[Vector2i(11, 11)] == Balance.HQ_LEVEL_FOOD[1] and h.territory_of[Vector2i(11, 11)].size() == 11, "최고 7의 절반 3레벨: 영역 9+2칸, 식량은 기준값")
+	fails += _check(h.hq_level[Vector2i(11, 11)] == 1 and h.hq_food[Vector2i(11, 11)] == 0 and h.territory_of[Vector2i(11, 11)].size() == 9, "최고 7이어도 새 도시는 레벨 1: 영역 9칸, 식량 0")
 	h._nodes[Vector2i(11, 11)] = []
 	h.damage(Vector2i(11, 11), 9999.0)
 	fails += _check(not h.hq_level.has(Vector2i(11, 11)) and not h.hq_food.has(Vector2i(11, 11)), "파괴된 본부의 레벨·누적은 사라진다")
