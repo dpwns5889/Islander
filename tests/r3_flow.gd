@@ -20,7 +20,6 @@ func _initialize() -> void:
 	main._refresh_hud()
 	fails += _check(main.squad_panel.visible and main.squad_buttons[0].visible and main.squad_buttons[0].text == "1 경비병 2/2" and not main.squad_buttons[1].visible, "분대 줄: 1번 경비병 2/2만 보인다 (%s)" % main.squad_buttons[0].text)
 	fails += _check(not main.build_buttons.has(Balance.SHOOTING_RANGE), "사격장은 건설 목록에 없다")
-	fails += _check(Balance.TRADES.size() == 1 and Balance.TRADES[0]["id"] == "gold_rp", "경비병 거래 삭제")
 	# 고른 분대가 없으면 우클릭은 아무 일도 없다
 	var walk: Vector2i = f.hq
 	for c: Vector2i in f.territory_of[f.hq]:

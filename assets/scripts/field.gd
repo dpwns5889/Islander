@@ -12,6 +12,7 @@ var bounds: Rect2i = Rect2i(0, 0, W, H) ## 맵 전체
 var cells: Dictionary = {} ## 땅 칸 → 지형. 없는 칸은 바다
 var river_h: Dictionary = {} ## 강 칸 → 가로로 흐르면 true (물띠 방향) (기획서 3장)
 var desert: Dictionary = {} ## 사막 지대 칸 (유적지 후보) (기획서 3장)
+var relics: Array[String] = [] ## 가진 유물 id. 게임(main.gd)이 GameState.relics를 그대로 넘긴다 (기획서 5.7)
 var _land_nodes: Array[Node] = [] ## 지형 종류별 땅 블록 묶음(MultiMesh)
 var hqs: Dictionary = {} ## 살아 있는 본부 위치 → 체력 (여러 개일 수 있다) (기획서 5.5)
 var territory_of: Dictionary = {} ## 본부 위치 → 그 본부 영역 칸 집합 (기획서 5.3)
@@ -764,12 +765,27 @@ func trading_post() -> Vector2i:
 
 ## 모래 위 건물은 최종 최대 체력의 절반 (기획서 3장)
 func max_hp(c: Vector2i) -> float:
-	return float(Balance.BUILDINGS[buildings[c]]["hp"]) * Balance.HP_MULT[levels[c] - 1] * _sand_rate(c)
+	return float(Balance.BUILDINGS[buildings[c]]["hp"]) * Balance.HP_MULT[levels[c] - 1] * _sand_rate(c) * _wall_rate()
 
 
 ## 도시 최대 체력: 모래 위는 절반 (기획서 3장)
 func hq_max(c: Vector2i) -> float:
-	return Balance.HQ_HP * _sand_rate(c)
+	return Balance.HQ_HP * _sand_rate(c) * _wall_rate()
+
+
+## 성벽의 돌: 건물·도시 최대 체력 +15% (기획서 5.7)
+func _wall_rate() -> float:
+	return Balance.RELIC_BUILDING_HP_MULT if relics.has("wall_stone") else 1.0
+
+
+## 성벽의 돌을 얻은 순간: 지금 체력도 같은 비율로 늘린다 (파손 단계 유지) (기획서 5.7)
+func scale_hp(mult: float) -> void:
+	for c in hp:
+		hp[c] *= mult
+	for c in hqs:
+		hqs[c] *= mult
+	for c: Vector2i in buildings.keys() + hqs.keys():
+		_tint(c)
 
 
 func _sand_rate(c: Vector2i) -> float:
@@ -891,9 +907,10 @@ func performance(c: Vector2i) -> float:
 func repair_cost(c: Vector2i) -> int:
 	if hp_ratio(c) >= 1.0:
 		return 0
+	var rm: float = Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0 # 수리공의 도구 (기획서 5.7)
 	if hqs.has(c):
-		return Balance.repair_price(Balance.HQ_REPAIR_COST, hp_ratio(c))
-	return Balance.repair_price(Balance.invested(buildings[c], levels[c]) * Balance.REPAIR_RATE, hp_ratio(c))
+		return Balance.repair_price(Balance.HQ_REPAIR_COST * rm, hp_ratio(c))
+	return Balance.repair_price(Balance.invested(buildings[c], levels[c]) * Balance.REPAIR_RATE * rm, hp_ratio(c))
 
 
 func total_repair_cost() -> int:
@@ -1125,6 +1142,8 @@ func research_income(techs: Dictionary = {}) -> int:
 			n += (Balance.LAB_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
 		elif buildings[c] == Balance.OBSERVATORY:
 			n += Balance.OBSERVATORY_RESEARCH_LV[levels[c] - 1] * performance(c)
+	if relics.has("scroll"): # 고대 두루마리 (기획서 5.7)
+		n += Balance.RELIC_RESEARCH
 	return floori(n)
 
 
@@ -1155,6 +1174,10 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		food += Balance.TOOLMAKING_FOOD
 	if techs.has("currency"):
 		gold *= Balance.CURRENCY_GOLD_MULT
+	if relics.has("gold_pouch"): # 금화 주머니·풍요의 뿔: 합계에 곱한다 (기획서 5.7)
+		gold *= Balance.RELIC_GOLD_MULT
+	if relics.has("horn"):
+		food *= Balance.RELIC_FOOD_MULT
 	return Vector2i(floori(gold), floori(food))
 
 
@@ -1324,6 +1347,8 @@ func start_job(c: Vector2i, kind: String, cost: int, to: int = 0) -> void:
 	label.position = cell_to_world(c) + Vector3(0.0, BLOCK_H + 1.2, 0.0)
 	add_child(label)
 	var t: float = Balance.BUILD_TIME * (Balance.FOREST_BUILD_RATE if cells.get(c, -1) == Piece.FOREST else 1.0) # 숲은 공사가 느리다 (기획서 3장)
+	if relics.has("hammer"): # 장인의 망치: 얻은 뒤 시작하는 공사부터 (기획서 5.7)
+		t *= Balance.RELIC_BUILD_TIME_MULT
 	jobs[c] = {"kind": kind, "left": t, "total": t, "cost": cost, "to": to, "label": label}
 	_job_label(c)
 	if buildings.has(c):
