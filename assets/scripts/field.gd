@@ -1270,15 +1270,20 @@ func place_ruins(rng: RandomNumberGenerator, avoid: Dictionary) -> void:
 		var j: int = rng.randi_range(i, cands.size() - 1)
 		var c: Vector2i = cands[j]
 		cands[j] = cands[i]
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = Vector3(0.36, 0.14, 0.36)
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.mesh = bm
-		mi.material_override = _mat(Color(1.0, 0.9, 0.2), true) # 밝은 노란 표시, 빛 3단계 없이 (기획서 7.2)
-		mi.position = cell_to_world(c) + Vector3(0.0, BLOCK_H + 0.07, 0.0)
-		mi.visible = is_explored(c)
-		add_child(mi)
-		ruins[c] = mi
+		add_ruin(c)
+
+
+## c에 유적지 표시를 둔다 (불러오기에서도 쓴다)
+func add_ruin(c: Vector2i) -> void:
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(0.36, 0.14, 0.36)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = bm
+	mi.material_override = _mat(Color(1.0, 0.9, 0.2), true) # 밝은 노란 표시, 빛 3단계 없이 (기획서 7.2)
+	mi.position = cell_to_world(c) + Vector3(0.0, BLOCK_H + 0.07, 0.0)
+	mi.visible = is_explored(c)
+	add_child(mi)
+	ruins[c] = mi
 
 
 ## 유적지를 가져간다. 있었으면 true

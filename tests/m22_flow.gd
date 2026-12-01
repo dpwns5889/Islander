@@ -11,7 +11,8 @@ func _initialize() -> void:
 	var menu: Node = load("res://assets/scenes/menu.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame
-	fails += _check(menu.find_children("*", "Button", true, false).size() == 2, "메뉴: 시작·종료 버튼")
+	var names: Array = menu.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	fails += _check(names == ["이어하기", "시작", "설정", "종료"], "메뉴: 이어하기(저장이 있을 때만 보임)·시작·설정·종료 버튼 %s" % [names])
 	menu.queue_free()
 	for n in ["hit", "tower", "landing", "boss", "win", "lose"]:
 		fails += _check(ResourceLoader.exists("res://assets/audio/sfx/%s.wav" % n), "효과음 " + n)

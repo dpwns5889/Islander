@@ -88,6 +88,10 @@ var edge_pan: bool = true ## 화면 가장자리 카메라 이동. 테스트·�
 var _note: String = ""
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
+var map_seed: int = 0 ## 맵을 만든 시드 (저장하면 이 값으로 맵을 다시 만든다) (기획서 7.4)
+var saved_time: float = 0.0 ## 마지막으로 저장한(또는 불러온) 때의 게임 시간
+var pause_menu: PanelContainer = null ## Esc 일시정지 메뉴 (기획서 7.4)
+var _paused_before: bool = false ## 메뉴를 열기 전의 일시정지 상태
 
 
 func _ready() -> void:
@@ -95,10 +99,19 @@ func _ready() -> void:
 	rng.randomize()
 	GameState.reset()
 	_build_world()
-	field.generate_map(rng.randi())
+	var saved: Dictionary = SaveManager.read_run() if GameState.load_on_start else {} # 메인 메뉴의 이어하기 (기획서 7.4)
+	GameState.load_on_start = false
+	if saved.is_empty():
+		map_seed = rng.randi()
+		field.generate_map(map_seed)
+	else:
+		RunSave.restore_map(self, saved)
 	_build_ui()
 	GameState.changed.connect(_refresh_hud)
-	_begin()
+	if saved.is_empty():
+		_begin()
+	else:
+		_resume(saved)
 
 
 func _build_world() -> void:
@@ -510,11 +523,7 @@ func do_trade(id: String) -> bool:
 ## 판 시작: 안개를 덮고 맵 중심에 가까운 시작 섬에 개척자와 경비병 2명을 둔다. 시간은 처음부터 흐른다 (기획서 2장, 3장)
 func _begin() -> void:
 	var c: Vector2i = field.settler_start()
-	battle = Battle.new()
-	add_child(battle)
-	battle.setup(field, GameState)
-	battle.finished.connect(_on_battle_finished)
-	battle.speed_scale = _speed()
+	start_battle()
 	battle.add_guards(c)
 	var s: Unit = battle.add_settler(c)
 	field.enable_fog()
@@ -524,16 +533,175 @@ func _begin() -> void:
 			if Vector2(x - c.x, y - c.y).length() <= Balance.VISION_RANGE:
 				near[Vector2i(x, y)] = true
 	field.place_ruins(rng, near)
-	_explore()
-	_build_minimap()
-	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, squad_panel, wave_panel, wave_button, pause_button, speed_button]:
-		p.visible = true
+	_show_play_ui()
 	wave_timer = Balance.WAVE_FIRST_DELAY # 첫 웨이브 3분은 게임 시작부터 센다 (기획서 2장)
 	prod_timer = Balance.PRODUCTION_TICK
 	_zoom = 1.0 # 시작 개척자를 비춘다
 	_pan = field.cell_to_world(c) - field.center_world()
 	_update_camera()
 	select_settler(s)
+
+
+## 전투 시뮬레이션을 만든다: 판 시작과 불러오기 때 한 번
+func start_battle() -> Battle:
+	battle = Battle.new()
+	add_child(battle)
+	battle.setup(field, GameState)
+	battle.finished.connect(_on_battle_finished)
+	battle.speed_scale = _speed()
+	return battle
+
+
+func _show_play_ui() -> void:
+	_explore()
+	_build_minimap()
+	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, squad_panel, wave_panel, wave_button, pause_button, speed_button]:
+		p.visible = true
+
+
+## 저장한 판을 이어 한다: 일시정지 상태로 시작한다 (기획서 7.4)
+func _resume(saved: Dictionary) -> void:
+	RunSave.restore_state(self, saved)
+	paused = true
+	battle.speed_scale = _speed()
+	speed_button.text = "배속 x%d" % Balance.BATTLE_SPEEDS[battle_speed_index]
+	_show_play_ui()
+	_update_camera()
+	saved_time = game_time
+	_note = "저장한 판을 불러왔습니다 (일시정지)"
+	_refresh_hud()
+
+
+## ---- 저장과 일시정지 메뉴 (기획서 7.4) ----
+func save_run() -> bool:
+	if battle == null or over:
+		return false
+	if not SaveManager.write_run(RunSave.capture(self)):
+		return false
+	saved_time = game_time
+	_note = "저장했습니다"
+	return true
+
+
+## 저장한 판을 불러온다: 게임 화면을 다시 띄워 이어 한다
+func load_run() -> bool:
+	if not SaveManager.has_run():
+		return false
+	GameState.load_on_start = true
+	get_tree().reload_current_scene()
+	return true
+
+
+## 마지막 저장 뒤 게임 시간이 흘렀는지
+func has_unsaved() -> bool:
+	return not over and game_time > saved_time + 0.001
+
+
+func open_pause_menu() -> void:
+	if pause_menu != null:
+		return
+	_paused_before = paused
+	paused = true
+	if battle != null:
+		battle.speed_scale = _speed()
+	pause_menu = _menu_panel("일시정지", [
+		["계속", close_pause_menu, true],
+		["저장", _on_save_pressed, battle != null and not over],
+		["불러오기", _on_load_pressed, SaveManager.has_run()],
+		["설정", open_settings, true],
+		["메인 메뉴로", _leave.bind(_to_menu), true],
+		["종료", _leave.bind(get_tree().quit), true],
+	])
+	_refresh_hud()
+
+
+func close_pause_menu() -> void:
+	if pause_menu == null:
+		return
+	pause_menu.queue_free()
+	pause_menu = null
+	paused = _paused_before
+	if battle != null:
+		battle.speed_scale = _speed()
+	_refresh_hud()
+
+
+func _on_save_pressed() -> void:
+	var ok: bool = save_run()
+	_reopen_menu("저장했습니다" if ok else "저장하지 못했습니다")
+
+
+func _on_load_pressed() -> void:
+	_confirm("지금 진행 중인 판은 저장하지 않으면 사라집니다. 불러올까요?", [["불러오기", load_run], ["취소", _reopen_menu.bind("")]])
+
+
+## 메인 메뉴로·종료: 저장하지 않은 진행이 있으면 묻는다
+func _leave(go: Callable) -> void:
+	if not has_unsaved():
+		go.call()
+		return
+	_confirm("저장하지 않은 진행이 있습니다", [
+		["저장하고 나가기", func() -> void:
+			save_run()
+			go.call()],
+		["저장 안 하고 나가기", go],
+		["취소", _reopen_menu.bind("")],
+	])
+
+
+func open_settings() -> SettingsPanel:
+	pause_menu.visible = false
+	var p: SettingsPanel = SettingsPanel.new()
+	layer.add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	p.closed.connect(func() -> void:
+		if pause_menu != null:
+			pause_menu.visible = true)
+	return p
+
+
+## 메뉴 대신 확인 창을 띄운다
+func _confirm(text: String, buttons: Array) -> void:
+	pause_menu.queue_free()
+	var rows: Array = []
+	for bd: Array in buttons:
+		rows.append([bd[0], bd[1], true])
+	pause_menu = _menu_panel(text, rows)
+
+
+## 확인 창·메뉴를 일시정지 메뉴로 되돌린다. note가 있으면 맨 위에 보여 준다
+func _reopen_menu(note: String) -> void:
+	var before: bool = _paused_before
+	if pause_menu != null:
+		pause_menu.queue_free()
+		pause_menu = null
+	open_pause_menu()
+	_paused_before = before
+	if note != "":
+		((pause_menu.get_child(0) as VBoxContainer).get_child(0) as Label).text = note
+
+
+## 제목과 버튼 [글자, 동작, 켜짐] 목록으로 가운데 창을 만든다
+func _menu_panel(title: String, buttons: Array) -> PanelContainer:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var l: Label = Label.new()
+	l.text = title
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(l)
+	for bd: Array in buttons:
+		var b: Button = Button.new()
+		b.text = bd[0]
+		b.custom_minimum_size = Vector2(240, 40)
+		b.disabled = not bool(bd[2])
+		b.pressed.connect(bd[1])
+		box.add_child(b)
+	var pc: PanelContainer = PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", SettingsPanel.solid_style())
+	pc.add_child(box)
+	layer.add_child(pc)
+	pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	return pc
 
 
 ## 점검·캡처용 지름길: 시작 개척자를 c로 옮겨 바로 첫 도시를 세운다. 첫 도시가 이미 있거나 시작 섬의 평원이 아니면 false
@@ -956,6 +1124,7 @@ func _on_battle_finished(victory: bool) -> void:
 
 
 func _show_defeat() -> void:
+	SaveManager.delete_run() # 패배하면 저장을 지운다 (기획서 7.4)
 	_result_panel("패배 — 웨이브 %d에서 도시가 모두 무너졌습니다" % (GameState.wave - 1), [["다시 시작", get_tree().reload_current_scene], ["처음으로", _to_menu]])
 	status.text = ""
 
@@ -1121,6 +1290,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	var key: int = (event as InputEventKey).keycode if event is InputEventKey and event.pressed else 0
+	if pause_menu != null: # 메뉴가 열려 있으면 게임 화면 입력을 막는다. Esc는 메뉴를 닫는다 (기획서 7.4)
+		if key == KEY_ESCAPE and pause_menu.visible and not event.is_echo():
+			close_pause_menu()
+		return
 	if key == KEY_P and not event.is_echo(): # 도트 화면 켜고 끄기 (기획서 7.2)
 		pixel.set_enabled(not pixel.enabled)
 		return
@@ -1160,6 +1333,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_build(0)
 	elif battle != null and right and build_id == 0 and (not selected_squads.is_empty() or _settler_alive()): # 우클릭: 고른 분대·개척자 이동 (기획서 4장, 6장)
 		command_move(_hover_cell())
+	elif key == KEY_ESCAPE and selected_cell.x < 0 and not event.is_echo():
+		open_pause_menu()
 	elif right or key == KEY_ESCAPE:
 		select_building(Vector2i(-1, -1))
 
