@@ -53,8 +53,12 @@ func _initialize() -> void:
 	b.command_move(dest, [2])
 	fails += _check(b.squad_units(2).all(func(u: Unit) -> bool: return u.repath == 0.0), "이동 명령을 받으면 경로 주기를 기다리지 않고 바로 다시 계산한다")
 	fails += _check(b.squad_units(2).all(func(u: Unit) -> bool: return u.order == dest) and b.squad_units(1).all(func(u: Unit) -> bool: return u.order.x < 0), "고른 분대만 이동 명령을 받는다")
-	for u in b.squad_units(2):
-		u.order = Vector2i(-1, -1)
+	for _i in 150:
+		b.tick(0.1)
+	fails += _check(b.squad_units(2).all(func(u: Unit) -> bool: return u.order.x < 0 and u.home == dest and f.world_to_cell(u.position) == dest), "클릭한 칸 안까지 걸어가 도착하고 그 칸이 새 집")
+	b.command_move(bar, [2]) # 충원 점검을 위해 병영으로 되돌린다
+	for _i in 150:
+		b.tick(0.1)
 	# 충원: 병영 2칸 안, 1명당 근접 골드 10 · 식량 5
 	var lost: Unit = b.squad_units(2)[0]
 	lost.hp = 0.0

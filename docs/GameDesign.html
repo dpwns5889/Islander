@@ -57,7 +57,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-01</li>
-<li>게임 버전: 0.2.16</li>
+<li>게임 버전: 0.2.17</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -723,10 +723,10 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </table>
 <ul>
 <li><strong>충원</strong>: 분대원 일부가 죽은 분대가 병영 2칸 안에 있으면, 분대를 고른 상태에서 하단 분대 줄의 "충원" 버튼으로 빈 인원을 바로 채운다. 1명당 근접 골드 10·식량 5, 원거리 골드 15·식량 5이고, 충원 병사는 분대의 원래 병종이다(<code>REINFORCE_COST</code>, <code>REINFORCE_RANGE</code>).</li>
-<li><strong>지휘</strong>: 숫자키(또는 하단 분대 아이콘 클릭)로 분대를 고르고 <strong>우클릭</strong>으로 이동시킨다. Shift+숫자로 여러 분대를 함께 고른다. 숫자키를 <strong>두 번 빠르게</strong>(0.4초 안, <code>SQUAD_DOUBLE_TAP</code>) 누르면 카메라가 그 분대로 간다. 고른 분대가 없으면 우클릭은 아무 일도 하지 않는다. 분대가 아닌 곳(건물·빈 땅)을 좌클릭해도 분대 선택은 그대로다. 이동하는 동안 병사는 <strong>2.5칸 안의 적만</strong> 상대하고 계속 가며, 클릭한 칸 0.6칸 안에 도착하면 그 자리가 분대의 <strong>새 집</strong>이 된다. 클릭한 곳이 다른 섬이면 같은 섬의 항구에서 보트로 건넌다. 클릭한 자리에 잠깐 표시가 퍼진다.</li>
+<li><strong>지휘</strong>: 숫자키(또는 하단 분대 아이콘 클릭)로 분대를 고르고 <strong>우클릭</strong>으로 이동시킨다. Shift+숫자로 여러 분대를 함께 고른다. 숫자키를 <strong>두 번 빠르게</strong>(0.4초 안, <code>SQUAD_DOUBLE_TAP</code>) 누르면 카메라가 그 분대로 간다. 고른 분대가 없으면 우클릭은 아무 일도 하지 않는다. 분대가 아닌 곳(건물·빈 땅)을 좌클릭해도 분대 선택은 그대로다. 이동하는 동안 병사는 <strong>2.5칸 안의 적만</strong> 상대하고 계속 가며, <strong>클릭한 칸의 가운데까지 걸어가</strong> 도착하면 그 칸이 분대의 <strong>새 집</strong>이 된다(분대원끼리는 서로 밀어내 칸 안에 모여 선다). 클릭한 곳이 다른 섬이면 같은 섬의 항구에서 보트로 건넌다. 클릭한 자리에 잠깐 표시가 퍼진다.</li>
 <li><strong>집</strong>: 갓 나온 분대의 집은 만든 병영, 시작 경비병의 집은 시작 칸이다. 이동 명령으로 바뀌고, 보트로 다른 섬에 내리면 내린 자리가 새 집이다.</li>
-<li><strong>수비 AI</strong>: 명령이 없는 병사는 집의 <strong>수비 반경</strong>(근접 4칸, 원거리 5칸, <code>LEASH_MELEE</code>·<code>LEASH_RANGED</code>) 안의 가장 가까운 적을 먼저 상대한다. 반경 안에 적이 없으면 <strong>지원 범위</strong>(반경 ×2) 안의 가까운 적에게 가고, 그 안에도 없으면 집으로 돌아가 대기한다. 땅 위로만 이동한다.</li>
-<li>같은 섬에 적이 있으면 병사는 섬을 건너지 않는다. <strong>같은 섬에 적이 없을 때만</strong> 이동 명령을 받으면 항구·보트로 다른 섬으로 간다(명령 없이 섬을 건너지는 않는다).</li>
+<li><strong>수비 AI</strong>: 명령이 없는 병사는 <strong>자기 주변 5칸</strong>(<code>GUARD_RANGE</code>, 병종 공통) 안에 들어온 같은 섬의 가장 가까운 적만 자동으로 상대한다. 그보다 멀리 있는 적은 쫓지 않고, 상대할 적이 없으면 집으로 돌아가 대기한다. 땅 위로만 이동한다(0.2.17 전에는 집 기준 수비 반경 4·5칸과 지원 범위 ×2, 해적선이 다 온 뒤에는 섬 전체의 적을 쫓았다).</li>
+<li>병사는 <strong>이동 명령으로만</strong> 항구·보트를 타고 다른 섬으로 간다. 명령 없이 섬을 건너 적을 쫓지 않는다.</li>
 <li>유닛은 웨이브가 끝나도 사라지지 않는다.</li>
 <li>유닛은 서로 겹치지 않는다. 가까이 붙으면 서로 밀어내고(최소 간격 0.3칸), 땅 유닛은 땅 위에서, 배는 바다 위에서만 밀린다. 유닛 몸통은 지름 0.24칸으로 작게 그린다.</li>
 <li><strong>공격 애니메이션</strong>: 공격할 때 몸통이 목표 쪽으로 0.35칸 약진했다가 0.22초 만에 제자리로 돌아온다(부딪히는 느낌). 배속에 맞춰 같이 빨라진다.</li>
@@ -1033,7 +1033,7 @@ docs/          기획서 (.gdignore)
 </ol>
 <h3 id="93">9.3 알아 둘 것</h3>
 <ul>
-<li>테스트와 화면 확인 방법은 <code>CLAUDE.md</code>의 "실행과 테스트"에 있다. R1~R5 점검은 <code>tests/r1_check.gd</code>(맵 생성·시작 자리·배율), <code>tests/r1_flow.gd</code>(개척자 시작·카메라·경비병), <code>tests/r2_flow.gd</code>(실시간 루프), <code>tests/r3_check.gd</code>(분대 생산·번호·상한·충원)와 <code>tests/r3_flow.gd</code>(분대 줄·숫자키·병영 패널), <code>tests/r4_check.gd</code>(개척자 비용·정착 조건·생산)와 <code>tests/r4_flow.gd</code>(개척자 고르기·이동·도시 세우기·도시 목록), <code>tests/r5_check.gd</code>(목표 도시·가장자리 출발·안개·유적지)와 <code>tests/r5_flow.gd</code>(안개·유적지 보상·적 숨김·예고 방향·미니맵)다. 남은 옛 점검은 테스트용 작은 섬을 <code>Field.place</code>로 깐다(<code>Piece</code>는 이제 지형 상수와 이 용도만 남았다). 라운드제를 전제로 했던 옛 점검은 실시간 구조(<code>setup</code> + <code>launch_wave</code>, <code>call_wave</code>·<code>advance</code>, 남은 적 0이면 웨이브를 막은 것)로 다시 썼다. <code>tests/screenshot.gd</code>의 모드는 start·menu·npc·defense·prep·city(없으면 전투)이다.</li>
+<li>테스트와 화면 확인 방법은 <code>CLAUDE.md</code>의 "실행과 테스트"에 있다. R1~R5 점검은 <code>tests/r1_check.gd</code>(맵 생성·시작 자리·배율), <code>tests/r1_flow.gd</code>(개척자 시작·카메라·경비병), <code>tests/r2_flow.gd</code>(실시간 루프), <code>tests/r3_check.gd</code>(분대 생산·번호·상한·충원)와 <code>tests/r3_flow.gd</code>(분대 줄·숫자키·병영 패널), <code>tests/r4_check.gd</code>(개척자 비용·정착 조건·생산)와 <code>tests/r4_flow.gd</code>(개척자 고르기·이동·도시 세우기·도시 목록), <code>tests/r5_check.gd</code>(목표 도시·가장자리 출발·안개·유적지)와 <code>tests/r5_flow.gd</code>(안개·유적지 보상·적 숨김·예고 방향·미니맵), <code>tests/r6_check.gd</code>(자동 공격 5칸·이동 명령 칸 가운데 도착)다. 남은 옛 점검은 테스트용 작은 섬을 <code>Field.place</code>로 깐다(<code>Piece</code>는 이제 지형 상수와 이 용도만 남았다). 라운드제를 전제로 했던 옛 점검은 실시간 구조(<code>setup</code> + <code>launch_wave</code>, <code>call_wave</code>·<code>advance</code>, 남은 적 0이면 웨이브를 막은 것)로 다시 썼다. <code>tests/screenshot.gd</code>의 모드는 start·menu·npc·defense·prep·city(없으면 전투)이다.</li>
 <li><strong>구조</strong>: 시간은 처음부터 끝까지 흐른다(전투 시뮬레이션 <code>Battle</code>이 첫 도시를 세울 때 만들어져 판 내내 돈다). 분대(<code>Battle.squads</code>, 병사의 <code>squad</code> 번호)와 병영 대기열(<code>Battle.queues</code>)도 <code>Battle</code>이 관리한다. 개척자(<code>U_SETTLER</code>)는 병사 목록(<code>Battle.soldiers</code>)에 들어 있어 보트·해적 목표를 병사와 같이 쓰고, 분대 번호는 0이다. 개척자 생산은 <code>Battle.settler_jobs</code>가 관리한다.</li>
 <li>실시간 흐름 점검은 <code>tests/r2_flow.gd</code>다(공사 10초 포함). 다른 흐름 점검은 <code>tests/instant.gd</code>로 건설·강화 공사를 바로 끝낸다. 게임 시간은 <code>main.advance(초)</code>로 흘려 볼 수 있다.</li>
 <li>무작위에 영향을 받아 한 번씩 실패한 적이 있는 점검이 셋 있었다(<code>m14_flow.gd</code>, <code>m3_check.gd</code>, <code>m9_flow.gd</code>). 개편 때 지우거나 고치면서 시드를 고정한다.</li>
@@ -1449,6 +1449,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.16</td>
 <td>2026-12-01</td>
 <td><strong>강화 모델</strong><br>- 레벨업 공사 중에는 올라갈 레벨의 <code>&lt;종류&gt;_t&lt;2~3&gt;_v1_upgrade</code> 모델이 보인다(도시를 뺀 모델 건물 10종)</td>
+</tr>
+<tr>
+<td>0.2.17</td>
+<td>2026-12-01</td>
+<td><strong>이동 명령 도착, 자동 공격 범위</strong><br>- 이동 명령을 받으면 클릭한 칸 가운데까지 걸어간다(전에는 0.6칸 안이면 도착으로 쳐 옆 칸이나 칸 가장자리에서 멈췄다)<br>- 명령 없는 병사는 자기 주변 5칸 안의 적만 자동 공격한다. 수비 반경·지원 범위, 해적선이 다 온 뒤 섬 전체 추격, 명령 없이 다른 섬으로 건너가기 삭제</td>
 </tr>
 </tbody>
 </table></main></body></html>
