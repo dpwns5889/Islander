@@ -203,6 +203,7 @@ const FOREST_SPEED: float = 0.7 ## 숲 위 이동속도 배율 (아군·적 모�
 const SEA_CROSS_SPEED: float = 0.4 ## 바닷길이 막혔을 때 해적이 바다 칸을 걸어 건너는 속도 배율 (기획서 6장)
 const RIVER_SPEED: float = 0.4 ## 강 위 이동속도 배율 (아군·적 모두) (기획서 3장)
 const SAND_HP_RATE: float = 0.5 ## 모래 위 건물·도시의 최대 체력 배율 (기획서 3장)
+const RIVER_FARM_BONUS: float = 0.2 ## 강과 4방향으로 닿은 밭·농장 식량 보너스 (농기구·풍차와 더한다) (기획서 3장)
 const FOREST_BUILD_RATE: float = 2.0 ## 숲 위 건설·레벨업·진화 시간 배율 (기획서 3장)
 ## 산에 지을 수 있는 건물 (평원·숲은 땅 건물 전부, 모래는 건물의 sand 값) (기획서 3장)
 const MOUNTAIN_BUILDINGS: Array[int] = [TOWER, FORTRESS, MINE, SMELTER, OBSERVATORY]

@@ -44,6 +44,21 @@ func _initialize() -> void:
 	for _i in 120:
 		b.tick(0.1)
 	fails += _check(guard.order.x < 0 and guard.home == dest and b._dist(guard.position, f.cell_to_world(dest)) < 0.05, "클릭한 칸 가운데에 도착 (%.2f칸)" % b._dist(guard.position, f.cell_to_world(dest)))
+	# 새로 짓는 방어탑은 공사가 끝나야 쏜다 (기획서 5.1.1)
+	var tower: Vector2i = Vector2i(14, 4)
+	f.build(Balance.TOWER, tower)
+	f.start_job(tower, "build", 0)
+	var target: Unit = b._spawn_unit(Balance.U_PIRATE, Vector2i(14, 6))
+	target.speed = 0.0
+	target.atk = 0.0
+	var thp: float = target.hp
+	for _i in 20:
+		b._towers_turn(0.1)
+	fails += _check(is_equal_approx(target.hp, thp) and float(b._tower_cd.get(tower, 0.0)) == 0.0, "공사 중인 방어탑은 쏘지 않는다(발사 효과·소리도 없음)")
+	f.tick_jobs(Balance.BUILD_TIME)
+	for _i in 20:
+		b._towers_turn(0.1)
+	fails += _check(target.hp < thp, "공사가 끝난 방어탑은 공격한다")
 	print("R6 이동·자동 공격 점검 실패 %d건" % fails)
 	quit()
 

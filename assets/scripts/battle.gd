@@ -668,7 +668,7 @@ func _pirate_turn(u: Unit, dt: float) -> void:
 func _towers_turn(dt: float) -> void:
 	_fx_tick(dt)
 	for c in field.buildings:
-		if Balance.is_tower(field.buildings[c]):
+		if Balance.is_tower(field.buildings[c]) and not field.is_building(c): # 새로 짓는 방어탑은 공격하지 않는다 (기획서 5.1.1)
 			var lv: int = field.levels[c]
 			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c), Balance.tower_range(field.buildings[c], lv), dt)
 

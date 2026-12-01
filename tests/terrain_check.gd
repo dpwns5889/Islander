@@ -67,6 +67,17 @@ func _initialize() -> void:
 	f.start_job(forest, "build", 0)
 	fails += _check(f.jobs[forest]["left"] == Balance.BUILD_TIME * 2.0, "숲 공사 20초")
 	fails += _check(f.income().y == 0, "평원 칸 식량 없음 (식량 %d)" % f.income().y)
+	# 강 옆 밭: 식량 +20%, 농기구·풍차와 덧셈 (밭 레벨 3 = 12)
+	var bank: Vector2i = Vector2i(-1, -1)
+	for c: Vector2i in f.river_h:
+		for d in Field.DIRS:
+			if bank.x < 0 and f.can_build(Balance.FARM, c + d):
+				bank = c + d
+	f.build(Balance.FARM, bank)
+	f.upgrade(bank)
+	f.upgrade(bank)
+	fails += _check(f.income().y == floori(12 * 1.2), "강 옆 밭 12 × 1.2 (식량 %d)" % f.income().y)
+	fails += _check(f.income({"tools": true, "windmill": true}).y == 24, "농기구·풍차와 더해 +100%% (식량 %d)" % f.income({"tools": true, "windmill": true}).y)
 	print("점검 실패 %d건" % fails)
 	quit()
 
