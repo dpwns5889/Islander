@@ -63,6 +63,7 @@ func _initialize() -> void:
 	f.upgrade(sand)
 	fails += _check(f.max_hp(sand) == 75.0, "레벨 2도 절반 (75)")
 	fails += _check(f.hq_max(sand) == Balance.HQ_HP * 0.5 and f.hq_max(forest) == Balance.HQ_HP, "모래 위 도시 체력 50")
+	fails += _check(f.found_block(forest) == "" and f.found_block(rc) != "" and f.found_block(_find(f, Piece.MOUNTAIN)) != "", "도시: 숲 가능, 강·산 불가")
 	f.build(Balance.HOUSE, forest)
 	f.start_job(forest, "build", 0)
 	fails += _check(f.jobs[forest]["left"] == Balance.BUILD_TIME * 2.0, "숲 공사 20초")

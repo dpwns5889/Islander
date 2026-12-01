@@ -557,8 +557,8 @@ func can_start(c: Vector2i) -> bool:
 
 ## 개척자가 c에 도시를 세울 수 있는지. 안 되면 이유, 되면 "" (기획서 4장)
 func found_block(c: Vector2i) -> String:
-	if not [Piece.PLAINS, Piece.SAND].has(cells.get(c, -1)):
-		return "평원·모래 칸에만 세울 수 있습니다"
+	if not [Piece.PLAINS, Piece.SAND, Piece.FOREST].has(cells.get(c, -1)): # 산·강·물에는 못 세운다 (기획서 4장)
+		return "평원·모래·숲 칸에만 세울 수 있습니다"
 	if buildings.has(c) or hqs.has(c):
 		return "건물이 있는 칸에는 세울 수 없습니다"
 	for h in hqs:

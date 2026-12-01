@@ -56,8 +56,8 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </div>
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
-<li>최종 수정: 2026-12-01</li>
-<li>게임 버전: 0.2.20</li>
+<li>최종 수정: 2026-12-02</li>
+<li>게임 버전: 0.2.21</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -126,7 +126,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>숲</td>
 <td>그 위 <strong>건설·레벨업·진화 시간 ×2</strong>(20초)</td>
-<td>땅 건물 전부</td>
+<td>땅 건물 전부. 도시도 세울 수 있다</td>
 <td>×0.7</td>
 <td></td>
 </tr>
@@ -190,7 +190,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>비용 증가</strong>: 비용 = 기본 × (1 + 0.5 × (살아 있는 도시 수 − 1)), 반올림(<code>SETTLER_COST_RATE</code>). 문명5처럼 무한 확장을 견제한다.</li>
 <li><strong>조작</strong>: 개척자는 도시 옆에 나온다. 분대 수 상한에 들어가지 않고 숫자키도 없다. 개척자를 <strong>좌클릭</strong>해 고르고 <strong>우클릭</strong>으로 이동하며, 하단 분대 줄 자리에 뜨는 <strong>"도시 세우기"</strong> 버튼으로 정착한다. 조건이 안 맞으면 버튼이 비활성이고 이유를 툴팁으로 보여 준다. 개척자를 고르면 분대 선택이 풀리고, 숫자키로 분대를 고르면 개척자 선택이 풀린다(우클릭은 고른 쪽만 움직인다). 명령이 없으면 그 자리에 서 있다.</li>
 <li><strong>능력치</strong>: 체력 20, 속도 1.5칸/초, 공격하지 않는다(<code>U_SETTLER</code>).</li>
-<li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고(모래 위 도시는 체력이 절반, 3장) 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
+<li><strong>정착 조건</strong>: 건물이 없는 평원·모래·숲 칸이고(모래 위 도시는 체력이 절반, 3장. 첫 도시는 시작 섬 평원에만, 3장) 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
 <li><strong>이동</strong>: 땅 위로만 걷고 다른 섬으로는 항구 보트로 건넌다(6장).</li>
 <li><strong>위험</strong>: 해적은 병사와 똑같이 같은 섬의 가장 가까운 아군 유닛(병사·개척자)을 노린다. 개척자는 반격하지 않는다. 죽으면 비용을 돌려받지 못한다.</li>
 <li><strong>도시가 늘면</strong>: 분대 수 상한 +1(6장), 기본 골드 +10과 연구수치 +1(5장), 적 배율 +0.15(6장), 개척자 비용 증가.</li>
@@ -1502,6 +1502,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.20</td>
 <td>2026-12-01</td>
 <td><strong>경제·체력 조정</strong><br>- 생산 골드 절반: 집 5/8/12, 저택 17/21/24, 광산 10/16/24, 제련소 34/41/48, 도시 기본 골드 +10<br>- 연구 속도 절반: 연구포인트 기준 10부터 2씩 증가(생산 연구수치는 그대로)<br>- 건물 체력: 도시 100, 기본 건물 30~100(집·밭·낚시터 30, 도서관·시장·교역소 40, 항구 50, 병영·광산·천문대 60, 방어탑 100), 진화 건물은 기본의 2배</td>
+</tr>
+<tr>
+<td>0.2.21</td>
+<td>2026-12-02</td>
+<td><strong>숲에 도시</strong><br>- 개척자가 숲 칸에도 도시를 세울 수 있다(평원·모래·숲). 첫 도시는 지금처럼 시작 섬 평원에만</td>
 </tr>
 </tbody>
 </table></main></body></html>
