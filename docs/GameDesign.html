@@ -40,7 +40,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><a href="#71">7.1 폴더 구조</a></li>
 <li><a href="#72">7.2 렌더링과 카메라</a></li>
 <li><a href="#73">7.3 이동과 경로</a></li>
-<li><a href="#74">7.4 저장</a></li>
+<li><a href="#74">7.4 저장과 설정</a></li>
 <li><a href="#75">7.5 오토로드</a></li>
 </ul>
 </li>
@@ -57,7 +57,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-02</li>
-<li>게임 버전: 0.2.21</li>
+<li>게임 버전: 0.2.22</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -961,7 +961,7 @@ docs/          기획서 (.gdignore)
 <h3 id="72">7.2 렌더링과 카메라</h3>
 <ul>
 <li>3D 격자. 지형 칸은 로우폴리 블록, 유닛·건물은 플레이스홀더 메시(색 큐브·캡슐)로 시작한다.</li>
-<li><strong>화면 설정</strong>: 기본 해상도 <strong>1920x1080</strong>, UI는 약 1.67배(<code>stretch/scale</code>)로 키워 1152x648 기준 배치를 유지한다. 실행하면 <strong>전체화면</strong>이고 창 모드 전환 키는 없다(게임 중 종료는 Alt+F4). <strong>스플래시 이미지는 없다</strong>(배경 검정).</li>
+<li><strong>화면 설정</strong>: 기본 해상도 <strong>1920x1080</strong>, UI는 약 1.67배(<code>stretch/scale</code>)로 키워 1152x648 기준 배치를 유지한다. 실행하면 설정에 따라 <strong>전체화면</strong>(기본) 또는 <strong>1600x900 창</strong>(화면 가운데, 크기 조절 가능)이다. 전환은 설정 창에서 한다(7.4). <strong>스플래시 이미지는 없다</strong>(배경 검정).</li>
 <li>Camera3D 하나, <strong>쿼터뷰 하나</strong>(시작 기울기 35° <code>COMBAT_PITCH</code>, 좌우 회전 45° <code>COMBAT_YAW</code>). 단계 전환은 없다.</li>
 <li><strong>이동</strong>: 마우스를 <strong>화면 가장자리 12픽셀</strong>(논리 화면) 안에 대면 그 방향으로 1초에 화면 세로 크기만큼 옮긴다(<code>EDGE_PAN_MARGIN</code>, <code>EDGE_PAN_SPEED</code>). 화면 중앙은 맵 안까지이고, 창에 초점이 없으면 움직이지 않는다.</li>
 <li><strong>마우스 가두기</strong>: 게임 화면에 있는 동안 마우스는 <strong>창 밖으로 나가지 않는다</strong>(<code>MOUSE_MODE_CONFINED</code>, 여러 모니터에서도 가장자리 이동이 끊기지 않게). Alt+Tab 등으로 창 초점을 잃으면 풀리고, 메인 메뉴로 나가면 해제한다.</li>
@@ -977,7 +977,7 @@ docs/          기획서 (.gdignore)
 <li><strong>카메라 격자 맞춤</strong>: 카메라를 도트 1개 단위로만 옮기고 남은 차이는 화면을 밀어 메운다. 휠 줌 중에는 도트 크기가 바뀌어 한 번 다시 맞춰진다.</li>
 <li><strong>모델 적용</strong>: 건물 데이터(<code>Balance.BUILDINGS</code>)의 <code>model</code>에 모델 종류 이름을 적으면 그 모델로 그린다(팔레트 텍스처는 최근접, 피해는 색 대신 파손 모델로 보여 준다, 5.2.2). 지금은 <strong>도시</strong>, <strong>집</strong>, <strong>밭</strong>, <strong>낚시터</strong>, <strong>광산</strong>, <strong>병영</strong>, <strong>사격장</strong>, <strong>방어탑</strong>, <strong>도서관</strong>, <strong>대학</strong>, <strong>천문대</strong>가 모델이다: <code>assets/models/&lt;종류&gt;/&lt;종류&gt;_t&lt;레벨 1~3&gt;_v&lt;번호&gt;/</code> 폴더에 <code>&lt;같은 이름&gt;.glb</code>(정상), <code>_dmg1.glb</code>, <code>_dmg2.glb</code>(파손)를 둔다. 종류는 <code>house</code>·<code>field</code>·<code>barracks</code>·<code>archery_range</code>·<code>defense_tower</code>·<code>fishery</code>·<code>library</code>·<code>university</code>·<code>mine</code>·<code>observatory</code>이고, <strong>바리에이션 없이 레벨마다 <code>v1</code> 한 모델</strong>이다(0.2.15). 도시는 레벨 구분 없이 <code>castle/castle_v1/</code>이다. <strong>공사 모델</strong>(5.1.1)은 <code>&lt;종류&gt;/&lt;종류&gt;_build/&lt;종류&gt;_build&lt;1~3&gt;.glb</code>이고 번호·레벨 구분이 없다. <strong>강화 모델</strong>은 <code>&lt;종류&gt;/&lt;종류&gt;_upgrade/&lt;종류&gt;_t&lt;2~3&gt;_v1_upgrade.glb</code>이고 올라갈 레벨마다 하나다. 공사 모델이 없는 종류는 공사 중에도 정상 모델이다. 도시는 공사 없이 바로 세워져 <code>castle_build</code>는 아직 쓰지 않는다. 원점 바닥 가운데이고, 정상 모델의 가로·세로는 레벨 1이 0.6(대학은 0.75), 레벨 2~3이 0.75이고 높이는 0.98 이하다(도시는 0.93, 높이 1.02)(파손 모델은 잔해 때문에 가로·세로 0.96까지 퍼진다). 같은 종류·레벨의 건물은 모두 같은 모델이다. 항구·시장·교역소와 진화 건물 중 저택·농장·어촌·제련소·요새는 상자다.</li>
 <li>블렌더 모델은 면 단위 단색이나 작은 팔레트 텍스처(최근접 필터), 하드 에지, 1칸=1유닛·원점 바닥 가운데로 만든다. 기본 건물 가로·세로 0.6, 진화 건물 0.75, 도시 0.85, 높이 0.88 이하(도시 1.16).</li>
-<li>입력: 좌클릭 선택·건설, 좌클릭 드래그 회전, 우클릭 분대·개척자 이동, 휠 확대/축소, 화면 가장자리 카메라 이동, 숫자키 1~9 분대 선택(Shift 추가 선택, 두 번 누르면 카메라 이동), 스페이스 일시정지, P키 도트 화면 켜고 끄기. 휠 버튼은 쓰지 않는다.</li>
+<li>입력: 좌클릭 선택·건설, 좌클릭 드래그 회전, 우클릭 분대·개척자 이동, 휠 확대/축소, 화면 가장자리 카메라 이동, 숫자키 1~9 분대 선택(Shift 추가 선택, 두 번 누르면 카메라 이동), 스페이스 일시정지, Esc 일시정지 메뉴(7.4), P키 도트 화면 켜고 끄기. 휠 버튼은 쓰지 않는다.</li>
 <li>UI 배치</li>
 <li><strong>상단</strong>: 골드·식량·연구포인트(각각 "(+n/분)"), 웨이브 n/30·다음 웨이브까지 남은 시간·"웨이브 부르기", 일시정지·배속 버튼</li>
 <li><strong>하단 가운데</strong>: 분대 줄(번호·병종·"인원 2/3", 고른 분대는 밝게, "충원" 버튼)</li>
@@ -995,13 +995,21 @@ docs/          기획서 (.gdignore)
 <li>물리를 쓰지 않는다(Jolt 설정은 있으나 미사용). 격자 기반 <code>AStarGrid2D</code>로 경로를 계산한다.</li>
 <li>땅용·바다용 길찾기 격자 2개를 판 시작 때 96x96 전체로 만든다(지형은 바뀌지 않는다). 경로는 0.5초마다 다시 계산하고, 이동 명령이 바뀌면 바로 다시 계산한다. 유닛이 많아져 느려지면 R6에서 다시 본다.</li>
 </ul>
-<h3 id="74">7.4 저장</h3>
+<h3 id="74">7.4 저장과 설정</h3>
 <ul>
-<li>실시간 개편 동안 판 도중 저장은 꺼 둔다(최고 웨이브 기록만 저장). <strong>R6에서 일시정지 메뉴의 1칸 저장</strong>으로 다시 만들고, 0.64 이전 저장 파일은 호환하지 않는다. 판 사이 영구 성장은 없다.</li>
+<li><strong>일시정지 메뉴</strong>: 게임 중 <strong>Esc</strong>를 누르면(건설 목록·건설 모드·건물 선택이 열려 있으면 Esc가 먼저 그것을 닫는다) 게임이 멈추고 가운데에 메뉴가 뜬다: <code>계속</code> / <code>저장</code> / <code>불러오기</code> / <code>설정</code> / <code>메인 메뉴로</code> / <code>종료</code>. Esc나 <code>계속</code>으로 닫으면 메뉴를 열기 전의 일시정지 상태로 돌아간다. 스페이스 일시정지(메뉴 없이 멈추기만)는 그대로다.</li>
+<li><code>불러오기</code>: 저장 파일이 없으면 꺼진다. 누르면 "지금 진행 중인 판은 저장하지 않으면 사라집니다" 확인 창(<code>불러오기</code> / <code>취소</code>)을 띄운다.</li>
+<li><code>메인 메뉴로</code>·<code>종료</code>: 마지막 저장 뒤 게임 시간이 흘렀으면 "저장하지 않은 진행이 있습니다" 확인 창(<code>저장하고 나가기</code> / <code>저장 안 하고 나가기</code> / <code>취소</code>)을 띄운다. 방금 저장했으면 바로 나간다.</li>
+<li><strong>1칸 저장</strong>: 판 전체를 <code>user://run.json</code>(JSON, <code>"format": 1</code>)에 직접 저장한다(자동 저장 없음). 맵 시드(맵은 시드로 다시 만든다), 자원·연구, 웨이브 번호·다음 웨이브까지 남은 시간·게임 시간, 건물(종류·레벨·체력·공사), 도시(체력·레벨·식량 누적·영역), 안개, 유적지, 아군 분대·개척자·보트(위치·체력·명령), 병영 대기열, 개척자 생산, <strong>해적·해적선</strong>(위치·체력·태운 인원), 교역 NPC 일정, 배속을 저장한다. 화면 효과는 저장하지 않는다.</li>
+<li>형식 번호가 다르거나 파일이 깨졌으면 무시하고 <code>이어하기</code>를 숨긴다. 개편 중에는 형식이 바뀌면 옛 저장을 호환하지 않고 번호만 올린다.</li>
+<li><strong>패배하면 저장을 지운다</strong>(되돌리기 방지). 승리 뒤에는 무한 모드로 계속할 수 있어 남긴다.</li>
+<li>메인 메뉴에 저장 파일이 있을 때만 <strong><code>이어하기</code></strong> 버튼이 나온다. 불러온 판은 <strong>일시정지 상태</strong>로 시작한다. <code>시작</code>(새 판)은 저장을 지우지 않고, 새 판에서 저장할 때 덮어쓴다.</li>
+<li><strong>설정</strong>(일시정지 메뉴와 메인 메뉴의 <code>설정</code>): <strong>배경음 볼륨</strong>, <strong>효과음 볼륨</strong>(슬라이더 0~100%, 기본 100%), <strong>전체화면 켜기/끄기</strong>. <code>user://settings.json</code>에 저장해 다음 실행에도 유지한다. 볼륨은 오디오 버스 <code>BGM</code>·<code>SFX</code>의 볼륨이다. 배경음은 아직 파일이 없어 자리만 있다(아래 7.5).</li>
+<li>최고 웨이브 기록은 <code>user://save.json</code>에 따로 둔다. 판 사이 영구 성장은 없다.</li>
 </ul>
 <h3 id="75">7.5 오토로드</h3>
 <ul>
-<li><code>GameState</code> (판 상태·자원·게임 시간), <code>SaveManager</code> (기록: 최고 웨이브를 <code>user://save.json</code>에 저장), <code>AudioManager</code> (효과음 재생: <code>assets/audio/sfx/&lt;이름&gt;.wav</code>를 읽어 재생한다. 지금 효과음은 <code>tools/make_sfx.py</code>가 코드로 만든 임시 소리이고, 같은 이름의 파일로 바꾸면 된다).</li>
+<li><code>GameState</code> (판 상태·자원·게임 시간), <code>SaveManager</code> (최고 웨이브 <code>user://save.json</code>, 판 저장 <code>user://run.json</code>, 설정 <code>user://settings.json</code>, 7.4), <code>AudioManager</code> (효과음 재생: <code>assets/audio/sfx/&lt;이름&gt;.wav</code>를 읽어 <code>SFX</code> 버스로 재생한다. 배경음은 <code>assets/audio/bgm/&lt;이름&gt;.ogg</code>가 있으면 <code>BGM</code> 버스로 반복 재생하고 없으면 아무것도 하지 않는다. 지금 효과음은 <code>tools/make_sfx.py</code>가 코드로 만든 임시 소리이고, 같은 이름의 파일로 바꾸면 된다).</li>
 <li>새 오토로드는 여기에 먼저 적는다.</li>
 </ul>
 <h2 id="8">8. 범위 밖 (첫 버전에서 제외)</h2>
@@ -1020,9 +1028,14 @@ docs/          기획서 (.gdignore)
 </thead>
 <tbody>
 <tr>
-<td><strong>R6 저장과 밸런스</strong></td>
-<td>일시정지 메뉴 1칸 저장, 아래 9.2의 밸런스 조정·화면 확인·효과음 점검</td>
+<td><strong>R6-2 밸런스</strong></td>
+<td>9.2의 1번(밸런스 시뮬레이션과 조정)</td>
 <td>메뉴에서 시작해 30웨이브까지 한 판을 끝까지 할 수 있다</td>
+</tr>
+<tr>
+<td><strong>R6-3 화면·소리 마무리</strong></td>
+<td>9.2의 2~4번(화면 확인, 효과음 점검, 폰트)</td>
+<td>9.2의 화면 확인 항목을 캡처로 확인했다</td>
 </tr>
 <tr>
 <td><strong>M8 유물 교역</strong></td>
@@ -1507,6 +1520,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.21</td>
 <td>2026-12-02</td>
 <td><strong>숲에 도시</strong><br>- 개척자가 숲 칸에도 도시를 세울 수 있다(평원·모래·숲). 첫 도시는 지금처럼 시작 섬 평원에만</td>
+</tr>
+<tr>
+<td>0.2.22</td>
+<td>2026-12-02</td>
+<td><strong>R6-1 저장과 설정</strong><br>- Esc 일시정지 메뉴(계속·저장·불러오기·설정·메인 메뉴로·종료), 저장하지 않은 진행이 있으면 나갈 때 묻는다<br>- 1칸 저장 <code>user://run.json</code>(format 1): 맵 시드·자원·건물·공사·도시·안개·유적지·유닛·해적·해적선까지 판 전체. 패배하면 지운다<br>- 메인 메뉴 <code>이어하기</code>(저장이 있을 때)·<code>설정</code>, 불러온 판은 일시정지로 시작<br>- 설정: 배경음·효과음 볼륨(<code>BGM</code>·<code>SFX</code> 버스), 전체화면/1600x900 창, <code>user://settings.json</code>. 배경음은 자리만<br>- <code>tests/r6_save_flow.gd</code> 추가, <code>tests/screenshot.gd</code>에 pause·settings·title 모드</td>
 </tr>
 </tbody>
 </table></main></body></html>
