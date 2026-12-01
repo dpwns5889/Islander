@@ -1,5 +1,5 @@
 extends SceneTree
-## M28 점검: 집 모델 바리에이션 (기획서 7.2) godot --headless --script tests/m28_check.gd
+## M28 점검: 건물 모델 번호(종류·레벨마다 하나) (기획서 7.2) godot --headless --script tests/m28_check.gd
 
 
 func _initialize() -> void:
@@ -11,21 +11,16 @@ func _initialize() -> void:
 		p.terrain.append(Piece.PLAINS)
 	p.hq_index = 0
 	f.place(p, Vector2i(2, 2))
-	var seen: Dictionary = {}
-	for i in 7:
-		var c: Vector2i = Vector2i(3 + i, 2)
-		f.build(Balance.HOUSE, c)
-		seen[f.variants[c]] = true
-	fails += _check(seen.size() >= 2 and seen.keys().all(func(v: int) -> bool: return v >= 1 and v <= 4), "집을 지을 때마다 1~4 중 무작위 (나온 번호 %s)" % [seen.keys()])
-	# 레벨이 올라도 같은 바리에이션, 모델은 레벨 단계로 바뀐다
+	var mesh_of: Callable = func(kind: String, level: int, v: int) -> Mesh: return Toon.model(Balance.model_path(kind, level, v))["mesh"]
+	# 집은 레벨 1 / 2 / 3마다 3 / 1 / 3번 모델
 	var c0: Vector2i = Vector2i(3, 2)
-	var v0: int = f.variants[c0]
+	f.build(Balance.HOUSE, c0)
 	var mesh1: Mesh = (f._nodes[c0][0] as MeshInstance3D).mesh
 	f.upgrade(c0)
 	var mesh2: Mesh = (f._nodes[c0][0] as MeshInstance3D).mesh
 	f.upgrade(c0)
 	var mesh3: Mesh = (f._nodes[c0][0] as MeshInstance3D).mesh
-	fails += _check(f.variants[c0] == v0 and mesh1 != mesh2 and mesh2 != mesh3, "레벨업하면 같은 번호의 다음 단계 모델로 바뀐다")
+	fails += _check(mesh1 == mesh_of.call("house", 1, 3) and mesh2 == mesh_of.call("house", 2, 1) and mesh3 == mesh_of.call("house", 3, 3), "집: 레벨마다 3 / 1 / 3번 모델")
 	# 진화하면 모델이 없는 저택 상자
 	f.evolve(c0, Balance.MANSION)
 	fails += _check(not f.variants.has(c0) and (f._nodes[c0][0] as MeshInstance3D).mesh is BoxMesh, "저택은 상자, 바리에이션 기록 삭제")
@@ -34,13 +29,15 @@ func _initialize() -> void:
 	fails += _check(f.variants[Vector2i(9, 2)] == 3, "번호를 지정해 지을 수 있다")
 	f.damage(Vector2i(9, 2), 9999.0)
 	fails += _check(not f.variants.has(Vector2i(9, 2)), "파괴되면 기록 삭제")
-	# 밭도 같은 규칙: 4종류 무작위, 레벨업하면 같은 번호의 다음 레벨 모델, 진화하면 상자
+	# 밭은 모든 레벨 1번, 진화하면 상자
 	var fc: Vector2i = Vector2i(5, 2)
 	f.build(Balance.FARM, fc)
-	var fv: int = f.variants[fc]
 	var fm1: Mesh = (f._nodes[fc][0] as MeshInstance3D).mesh
 	f.upgrade(fc)
-	fails += _check(fv >= 1 and fv <= 4 and f.variants[fc] == fv and (f._nodes[fc][0] as MeshInstance3D).mesh != fm1, "밭: 바리에이션 1~4, 레벨업하면 같은 번호의 다음 모델")
+	fails += _check(fm1 == mesh_of.call("field", 1, 1) and (f._nodes[fc][0] as MeshInstance3D).mesh == mesh_of.call("field", 2, 1), "밭: 레벨마다 1번 모델")
+	# 대학은 번호 보류: 지을 때 1~3 중 무작위
+	f.build(Balance.LAB, Vector2i(6, 2))
+	fails += _check(f.model_variant(Vector2i(6, 2)) >= 1 and f.model_variant(Vector2i(6, 2)) <= 3, "대학: 1~3 중 무작위")
 	f.upgrade(fc)
 	f.evolve(fc, Balance.FARMSTEAD)
 	fails += _check(not f.variants.has(fc) and (f._nodes[fc][0] as MeshInstance3D).mesh is BoxMesh, "농장은 상자")

@@ -16,12 +16,12 @@ func _initialize() -> void:
 		if not data.has("model"):
 			continue
 		for level in [1, 2, 3]:
-			for variant in range(1, int(data["model_variants"]) + 1):
+			for variant in ([data["model_variant"][level - 1]] if data.has("model_variant") else range(1, int(data["model_variants"]) + 1)):
 				for stage in [0, 1, 2]:
 					var path: String = Balance.model_path(data["model"], level, variant, stage)
 					if not ResourceLoader.exists(path):
 						missing.append(path)
-	for variant in range(1, Balance.HQ_MODEL_VARIANTS + 1):
+	for variant in [Balance.HQ_MODEL_VARIANT]:
 		for stage in [0, 1, 2]:
 			if not ResourceLoader.exists(Balance.model_path(Balance.HQ_MODEL, 0, variant, stage)):
 				missing.append(Balance.model_path(Balance.HQ_MODEL, 0, variant, stage))

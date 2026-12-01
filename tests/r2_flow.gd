@@ -117,7 +117,7 @@ func _initialize() -> void:
 	fails += _check(f.is_building(new_house) and hm.mesh == mesh_of.call(Balance.build_model_path("house", 0.9)), "10초 전에는 아직 공사 중 (공사 모델 3단계)")
 	main.advance(0.6)
 	fails += _check(not f.is_building(new_house) and f.performance(new_house) > 0.0, "10초가 지나면 효과가 난다")
-	fails += _check(hm.mesh == mesh_of.call(Balance.model_path("house", 1, f.variants[new_house])), "공사가 끝나면 정상 모델")
+	fails += _check(hm.mesh == mesh_of.call(Balance.model_path("house", 1, f.model_variant(new_house))), "공사가 끝나면 정상 모델")
 	main.select_building(new_house)
 	fails += _check(main.upgrade_selected() and f.jobs.has(new_house) and f.levels[new_house] == 1 and f.performance(new_house) > 0.0, "레벨업 공사 중에는 레벨 1 효과를 그대로 낸다")
 	main.advance(Balance.BUILD_TIME + 0.1)
