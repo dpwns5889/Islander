@@ -13,11 +13,11 @@ func _initialize() -> void:
 	fails += _check(not f2.path(land, Vector2i(4, 7), Vector2i(6, 7)).is_empty(), "같은 섬은 걸어서 간다")
 	fails += _check(f2.path(land, Vector2i(4, 7), Vector2i(12, 5)).is_empty(), "바다 건너는 걸어서 못 간다")
 	fails += _check(not f2.path(sea, Vector2i(-1, 7), Vector2i(7, 7)).is_empty(), "바다 길")
-	# 항구가 있으면 병사가 보트로 건너가고, 없으면 못 건넌다
+	# 섬 B로 이동 명령을 내리면 항구가 있을 때만 보트로 건너간다 (명령 없이는 건너지 않는다, 기획서 6장)
 	var with_port: Dictionary = _sim(true)
 	var no_port: Dictionary = _sim(false)
 	print("항구 있음: 건넘 %s, 승리 %s, 집 %d채 / 항구 없음: 건넘 %s, 승리 %s, 집 %d채" % [with_port["crossed"], with_port["victory"], with_port["houses"], no_port["crossed"], no_port["victory"], no_port["houses"]])
-	fails += _check(with_port["crossed"], "항구가 있으면 병사가 건너간다")
+	fails += _check(with_port["crossed"], "이동 명령을 내리면 항구로 건너간다")
 	fails += _check(not no_port["crossed"], "항구가 없으면 건너가지 못한다")
 	print("M4 점검 실패 %d건" % fails)
 	quit(fails)
@@ -55,6 +55,7 @@ func _sim(with_port: bool) -> Dictionary:
 	b.target_city = Vector2i(14, 7) # 해적선이 섬 B 쪽(오른쪽) 가장자리에서 와서 B에 상륙하게 한다 (기획서 6장)
 	b.rng.seed = 3
 	var island_b: int = b.islands[Vector2i(12, 5)]
+	b.command_move(Vector2i(12, 5))
 	var crossed: bool = false
 	for _i in 3000:
 		b.tick(0.1)

@@ -1,5 +1,5 @@
 extends SceneTree
-## M26 점검: 병사는 집(태어난 건물·이동 도착점) 수비 반경 안의 적만 상대하고, 적이 없으면 집으로 돌아간다 (기획서 6장)
+## M26 점검: 명령 없는 병사는 자기 주변 5칸(GUARD_RANGE) 안의 적만 상대하고, 적이 없으면 집으로 돌아간다 (기획서 6장)
 ## godot --headless --script tests/m26_check.gd
 
 
@@ -25,8 +25,8 @@ func _initialize() -> void:
 	bt._ships_left = 1 # 해적선이 남아 있는 동안은 범위 밖 적에게 가지 않는다
 	bt._ship_timer = 99999.0
 	var guard: Unit = bt.soldiers[0]
-	fails += _check(guard.home == hq and guard.leash == Balance.LEASH_MELEE, "본부 수비병의 집은 본부 칸, 반경 %.0f칸" % guard.leash)
-	# 1. 지원 범위(반경 × 2) 밖의 적: 가만히 있는다
+	fails += _check(guard.home == hq, "본부 수비병의 집은 본부 칸")
+	# 1. 멀리 있는 적: 가만히 있는다
 	var far: Unit = bt._add_unit(Balance.U_PIRATE, f.cell_to_world(hq + Vector2i(11, 0)), 1.0)
 	far.island = guard.island
 	far.speed = 0.0
@@ -34,12 +34,16 @@ func _initialize() -> void:
 	var start: Vector3 = guard.position
 	for _i in 40:
 		bt.tick(0.1)
-	fails += _check(absf(guard.position.x - start.x) < 2.0, "지원 범위 밖의 적은 쫓지 않는다 (이동 %.1f칸)" % absf(guard.position.x - start.x))
-	# 2. 지원 범위 안(반경 밖)의 적: 한가하면 지원하러 간다
+	fails += _check(absf(guard.position.x - start.x) < 2.0, "11칸 밖의 적은 쫓지 않는다 (이동 %.1f칸)" % absf(guard.position.x - start.x))
+	# 2. 6칸 떨어진 적도 쫓지 않고(0.2.17 전에는 지원 범위라 갔다), 4칸 안이면 간다
 	far.position = f.cell_to_world(hq + Vector2i(6, 0))
+	for _i in 40:
+		bt.tick(0.1)
+	fails += _check(absf(guard.position.x - start.x) < 0.5, "6칸 떨어진 적은 쫓지 않는다 (이동 %.1f칸)" % absf(guard.position.x - start.x))
+	far.position = f.cell_to_world(hq + Vector2i(4, 0))
 	for _i in 60:
 		bt.tick(0.1)
-	fails += _check(guard.position.x - start.x > 2.0, "반경 밖·지원 범위 안의 적에게는 간다 (이동 %.1f칸)" % (guard.position.x - start.x))
+	fails += _check(guard.position.x - start.x > 2.0, "5칸 안의 적에게는 간다 (이동 %.1f칸)" % (guard.position.x - start.x))
 	var decoy: Unit = bt._add_unit(Balance.U_PIRATE, f.cell_to_world(hq + Vector2i(15, 0)), 1.0) # 범위 밖의 적이 하나 남아 전투는 계속된다
 	decoy.island = guard.island
 	decoy.speed = 0.0
@@ -55,16 +59,16 @@ func _initialize() -> void:
 	for _i in 200:
 		bt.tick(0.1)
 	fails += _check(guard.home == dest and guard.order.x < 0, "이동 명령 도착점이 새 집")
-	# 5. 남은 해적선이 없으면 대기하지 않고 가장 가까운 적에게 간다
+	# 5. 남은 해적선이 없어도 범위 밖의 적은 쫓지 않는다 (0.2.17 전에는 쫓았다)
 	bt._ships_left = 0
 	guard.order = Vector2i(-1, -1)
 	guard.home = hq
 	guard.position = f.cell_to_world(hq)
-	decoy.position = f.cell_to_world(hq + Vector2i(11, 0)) # 지원 범위(8칸) 밖
+	decoy.position = f.cell_to_world(hq + Vector2i(11, 0)) # 자동 공격 범위(5칸) 밖
 	var before: float = _d(guard, decoy)
 	for _i in 40:
 		bt.tick(0.1)
-	fails += _check(_d(guard, decoy) < before - 2.0, "남은 해적선이 없으면 범위 밖의 가장 가까운 적에게 간다")
+	fails += _check(absf(_d(guard, decoy) - before) < 0.5, "남은 해적선이 없어도 범위 밖의 적은 쫓지 않는다")
 	# 같은 칸 안에서 사거리 밖으로 떨어진 병사와 해적도 서로 다가가 싸운다 (경로가 비어 멈추던 문제)
 	var bt2: Battle = Battle.new()
 	bt2.setup(f, gs)

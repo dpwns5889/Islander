@@ -412,7 +412,6 @@ func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	var u: Unit = _add_unit(kind, field.cell_to_world(cell) + jitter, m)
 	u.island = islands.get(cell, -1)
 	u.home = cell
-	u.leash = Balance.LEASH_RANGED if Balance.UNITS[kind].get("ranged", false) else Balance.LEASH_MELEE
 	return u
 
 
@@ -476,6 +475,8 @@ func _walk(u: Unit, goal: Vector2i, dt: float) -> void:
 				cross_nav = field.nav_cross()
 			nav = cross_nav
 		u.path = field.path(nav, field.world_to_cell(u.position), goal)
+		if u.path.is_empty() and field.world_to_cell(u.position) == goal: # 목표 칸 안이면 가운데까지 걷는다
+			u.path = [goal]
 	_follow(u, dt)
 
 
@@ -511,29 +512,15 @@ func _stand_cell(c: Vector2i, u: Unit) -> Vector2i:
 
 
 ## 집에서 수비 반경 안의 가장 가까운 적. 없으면 지원 범위(반경 × 배율) 안의 가까운 적. 둘 다 없으면 null (기획서 6장)
+## 명령 없는 병사가 상대할 적: 같은 섬에서 자기 주변 GUARD_RANGE 안의 가장 가까운 적, 없으면 null (기획서 6장)
 func _guard_target(u: Unit) -> Unit:
-	var home_pos: Vector3 = field.cell_to_world(u.home)
-	var best: Unit = null
-	var best_d: float = INF
-	var support: Unit = null
-	var support_d: float = INF
-	for p in pirates:
-		if p.island != u.island:
-			continue
-		var d: float = _dist(u.position, p.position)
-		var hd: float = _dist(home_pos, p.position)
-		if hd <= u.leash:
-			if d < best_d:
-				best_d = d
-				best = p
-		elif hd <= u.leash * Balance.LEASH_SUPPORT_MULT and d < support_d:
-			support_d = d
-			support = p
-	return best if best != null else support
+	var t: Unit = _nearest(u.position, pirates, u.island)
+	return t if t != null and _dist(u.position, t.position) <= Balance.GUARD_RANGE else null
 
 
+## 집 칸 밖이면 집 칸 가운데까지 걸어간다. 집 칸 안에서 밀려난 정도는 그대로 둔다 (기획서 6장)
 func _go_home(u: Unit, dt: float) -> void:
-	if _dist(u.position, field.cell_to_world(u.home)) > 0.6:
+	if field.world_to_cell(u.position) != u.home or not u.path.is_empty():
 		_walk(u, u.home, dt)
 
 
@@ -541,10 +528,7 @@ func _soldier_turn(u: Unit, dt: float) -> void:
 	u.waiting = false
 	if u.home.x < 0 or islands.get(u.home, -1) != u.island: # 섬이 바뀌면(보트) 내린 자리가 새 집이다
 		u.home = field.world_to_cell(u.position)
-	# 이동 명령을 받은 병사는 그곳에 도착할 때까지 가까운 적(AGGRO_RANGE 안)만 상대하고 계속 간다. 도착하면 명령이 끝나고 그 자리가 새 집이 된다 (기획서 6장)
-	if u.order.x >= 0 and islands.get(u.order, -1) == u.island and _dist(u.position, field.cell_to_world(u.order)) <= 0.6:
-		u.home = u.order
-		u.order = Vector2i(-1, -1)
+	# 이동 명령을 받은 병사는 그곳에 도착할 때까지 가까운 적(AGGRO_RANGE 안)만 상대하고 계속 간다. 도착하면 명령이 끝나고 그 칸이 새 집이 된다 (기획서 6장)
 	var ordered: bool = u.order.x >= 0
 	var settler: bool = u.kind == Balance.U_SETTLER
 	if settler and not ordered: # 개척자는 싸우지 않고, 명령이 없으면 그 자리에 선다 (기획서 4장)
@@ -557,32 +541,16 @@ func _soldier_turn(u: Unit, dt: float) -> void:
 			u.lunge(t.position)
 			_sfx("hit") # 전투 효과음 (기획서 9.1)
 		return
-	var same: Unit = null if ordered or settler else _nearest(u.position, pirates, u.island)
-	if same != null: # 같은 섬에 적이 있어도 지킬 범위 밖이면 집에서 대기 (섬을 건너지 않는다)
-		if _ships_left == 0 and ships.is_empty(): # 남은 해적선이 없으면 대기하지 않고 가장 가까운 적에게 간다 (기획서 6장)
-			if _engage(u, same.position, dt):
-				same.hp -= u.atk
-				u.cooldown = Balance.ATTACK_INTERVAL
-				u.lunge(same.position)
-				_sfx("hit")
-		else:
-			_go_home(u, dt)
+	if not ordered: # 주변에 적이 없으면 멀리 있는 적을 쫓지 않고 집에서 대기한다 (기획서 6장)
+		_go_home(u, dt)
 		return
-	var goal_island: int = -1
-	var goal_pos: Vector3 = Vector3.ZERO
-	if ordered:
-		goal_island = islands.get(u.order, -1)
-		goal_pos = field.cell_to_world(u.order)
-	else:
-		var far: Unit = _nearest(u.position, pirates)
-		if far == null:
-			_go_home(u, dt)
-			return
-		goal_island = far.island
-		goal_pos = far.position
+	var goal_island: int = islands.get(u.order, -1)
+	var goal_pos: Vector3 = field.cell_to_world(u.order)
 	if goal_island == u.island:
-		if ordered:
-			_walk(u, u.order, dt)
+		_walk(u, u.order, dt)
+		if u.path.is_empty() and field.world_to_cell(u.position) == u.order: # 칸 가운데에 닿으면 도착
+			u.home = u.order
+			u.order = Vector2i(-1, -1)
 		return
 	# 건너가야 한다: 같은 섬의 항구로 가서 보트를 기다린다
 	var port: Vector2i = _port_on_island(u)
