@@ -20,6 +20,8 @@ func _initialize() -> void:
 				var path: String = Balance.model_path(data["model"], level, stage)
 				if not ResourceLoader.exists(path):
 					missing.append(path)
+			if level > 1 and not ResourceLoader.exists(Balance.upgrade_model_path(data["model"], level)):
+				missing.append(Balance.upgrade_model_path(data["model"], level))
 	for stage in [0, 1, 2]:
 		if not ResourceLoader.exists(Balance.model_path(Balance.HQ_MODEL, 0, stage)):
 			missing.append(Balance.model_path(Balance.HQ_MODEL, 0, stage))

@@ -2,7 +2,7 @@ extends SceneTree
 const Instant = preload("res://tests/instant.gd") ## 건설·강화 공사를 바로 끝낸다
 ## 화면 캡처: godot --script tests/screenshot.gd -- <png 경로> [대기 초] [모드]
 ## 모드 start: 개척자·경비병으로 막 시작한 화면(첫 도시 전), menu: 건설 메뉴 목록, npc: 교역 NPC 거래 창, defense: 방어탑과 12웨이브 전투,
-## prep: 준비 단계(건물·패널), 뒤에 research를 더 붙이면 연구 패널도 연다. city: 도시 2개·개척자 선택·개척자 생산, build: 공사 모델 1·2·3단계 건물(일시정지).
+## prep: 준비 단계(건물·패널), 뒤에 research를 더 붙이면 연구 패널도 연다. city: 도시 2개·개척자 선택·개척자 생산, build: 공사 모델 1·2·3단계 건물과 레벨업 중인 집(일시정지).
 ## 모드가 없으면 첫 도시를 세우고 전투를 캡처한다
 
 
@@ -49,7 +49,11 @@ func _initialize() -> void:
 		main.select_settler(settler)
 		main.select_building(f.hq)
 		main.toggle_settler()
-	elif mode == "build": # 집·밭·병영을 공사 80% / 50% / 20%에 멈춰 둔다 (기획서 5.1.1)
+	elif mode == "build": # 레벨업 중인 집 하나, 집·밭·병영을 공사 80% / 50% / 20%에 멈춰 둔다 (기획서 5.1.1)
+		_build(main, [Balance.HOUSE]) # Instant.build가 모든 공사를 끝내므로 공사 건물보다 먼저 짓는다
+		for c: Vector2i in f.buildings:
+			if f.buildings[c] == Balance.HOUSE:
+				f.start_job(c, "upgrade", 0)
 		var progress: Array[float] = [0.3, 0.3, 0.2] # tick_jobs는 모든 공사를 함께 진행하므로 앞 건물일수록 많이 쌓인다
 		var i: int = 0
 		for id: int in [Balance.HOUSE, Balance.FARM, Balance.BARRACKS]:

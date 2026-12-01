@@ -327,6 +327,11 @@ static func build_model_path(kind: String, progress: float) -> String:
 	return "res://assets/models/%s/%s_build/%s_build%d.glb" % [kind, kind, kind, stage]
 
 
+## 강화 모델 경로: to_level(2~3)로 올리는 공사 중에 보인다 (기획서 5.1.1, 7.2)
+static func upgrade_model_path(kind: String, to_level: int) -> String:
+	return "res://assets/models/%s/%s_upgrade/%s_t%d_v1_upgrade.glb" % [kind, kind, kind, to_level]
+
+
 ## 체력 비율(0~1)에 따른 파손 단계 0~2 (기획서 5.2.2)
 static func damage_stage(ratio: float) -> int:
 	if ratio <= DMG_STAGE2 + 0.0001:

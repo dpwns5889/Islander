@@ -737,10 +737,13 @@ func _set_model(c: Vector2i) -> void:
 		kind = Balance.BUILDINGS[buildings[c]]["model"]
 		level = mini(levels[c], Balance.MAX_LEVEL)
 	var path: String = Balance.model_path(kind, level, Balance.damage_stage(hp_ratio(c)))
+	var jp: String = ""
 	if is_building(c): # 새로 짓는 중이면 진행도에 맞는 공사 모델 (기획서 5.1.1)
-		var bp: String = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
-		if ResourceLoader.exists(bp):
-			path = bp
+		jp = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
+	elif jobs.has(c) and jobs[c]["kind"] == "upgrade": # 레벨업 중이면 올라갈 레벨의 강화 모델
+		jp = Balance.upgrade_model_path(kind, level + 1)
+	if jp != "" and ResourceLoader.exists(jp):
+		path = jp
 	var md: Dictionary = Toon.model(path)
 	var mi: MeshInstance3D = _nodes[c][0]
 	if mi.mesh == md["mesh"]:
@@ -1250,6 +1253,8 @@ func cancel_job(c: Vector2i) -> int:
 	_end_job(c)
 	if j["kind"] == "build":
 		_forget(c)
+	else:
+		_tint(c) # 강화 모델 → 원래 모델
 	return j["cost"]
 
 
