@@ -8,15 +8,15 @@ func _initialize() -> void:
 	var f: Field = _island(false)
 	f.build(Balance.HOUSE, Vector2i(5, 5))
 	f.damage(Vector2i(5, 5), 20.0)
-	fails += _check(f.hp[Vector2i(5, 5)] == 30.0, "건물 피해")
+	fails += _check(f.hp[Vector2i(5, 5)] == 10.0, "건물 피해 (30 - 20)")
 	f.damage(Vector2i(5, 5), 100.0)
 	fails += _check(not f.buildings.has(Vector2i(5, 5)), "체력 0이면 파괴")
 	fails += _check(f.can_build(Balance.HOUSE, Vector2i(5, 5)), "파괴된 칸은 재건 가능")
 	f.build(Balance.HOUSE, Vector2i(5, 5))
 	f.damage(Vector2i(5, 5), 20.0)
-	f.damage(f.hq, 100.0)
+	f.damage(f.hq, 50.0) # 도시 체력 100의 절반
 	f.repair_all()
-	fails += _check(f.hp[Vector2i(5, 5)] == 50.0 and f.hq_hp == Balance.HQ_HP, "수리")
+	fails += _check(f.hp[Vector2i(5, 5)] == 30.0 and f.hq_hp == Balance.HQ_HP, "수리")
 	# 평원 해안에도 상륙한다: 해적이 들어와 본부나 건물을 때린다
 	var r1: Dictionary = _sim(_island(false), 0, 0, 0, 12)
 	fails += _check(not r1["victory"], "평원만 있는 섬도 공격받는다")

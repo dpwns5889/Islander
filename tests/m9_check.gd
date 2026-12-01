@@ -38,13 +38,13 @@ func _initialize() -> void:
 	f.build(Balance.FARM, Vector2i(6, 5))
 	var plains: int = 0 # 평원 칸 식량은 없어졌다 (기획서 3장)
 	var hq_gold: int = Balance.HQ_BASE_GOLD * f.hqs.size() # 본부 기본 골드
-	fails += _check(f.income() == Vector2i(10 + hq_gold, 5 + plains), "연구 없음: 골드 %d, 식량 %d" % [10 + hq_gold, 5 + plains])
-	fails += _check(f.income({"math": true}).x == 12 + hq_gold, "수학: 집 골드 +20%")
+	fails += _check(f.income() == Vector2i(5 + hq_gold, 5 + plains), "연구 없음: 골드 %d, 식량 %d" % [5 + hq_gold, 5 + plains])
+	fails += _check(f.income({"math": true}).x == 6 + hq_gold, "수학: 집 골드 +20%")
 	fails += _check(f.income({"tools": true}).y == floori(5 * 1.3 + plains), "농기구: 밭 +30%")
 	fails += _check(f.income({"tools": true, "windmill": true}).y == floori(5 * 1.8 + plains), "농기구+풍차: 밭 +80%")
 	fails += _check(f.income({"waterwheel": true}).y == 5, "물레방아: 식량 효과 없음")
 	fails += _check(f.income({"toolmaking": true}).y == 5 + plains + 2, "도구: 식량 +2")
-	fails += _check(f.income({"currency": true}).x == floori((10 + hq_gold) * 1.2), "화폐: 정산 골드 +20%")
+	fails += _check(f.income({"currency": true}).x == floori((5 + hq_gold) * 1.2), "화폐: 정산 골드 +20%")
 	# 병종과 연구 효과 (전투)
 	var gsb: Node = load("res://assets/scripts/game_state.gd").new()
 	gsb.gold = 1000

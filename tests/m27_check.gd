@@ -24,8 +24,8 @@ func _initialize() -> void:
 		listed.append_array(cat["ids"])
 	fails += _check(not listed.has(Balance.LAB) and not listed.has(Balance.MANSION) and not listed.has(Balance.FORTRESS) and listed.has(Balance.LIBRARY) and listed.has(Balance.HOUSE), "건설 목록에는 기본 건물만")
 	# 수치
-	fails += _check(Balance.house_gold(1, Balance.MANSION) == 34 and Balance.house_gold(3, Balance.MANSION) == 48, "저택 골드 34/48")
-	fails += _check(Balance.FARMSTEAD_FOOD_LV == [17, 20, 24] and Balance.SMELTER_GOLD_LV == [67, 82, 96], "농장·제련소 수치")
+	fails += _check(Balance.house_gold(1, Balance.MANSION) == 17 and Balance.house_gold(3, Balance.MANSION) == 24, "저택 골드 17/24")
+	fails += _check(Balance.FARMSTEAD_FOOD_LV == [17, 20, 24] and Balance.SMELTER_GOLD_LV == [34, 41, 48], "농장·제련소 수치")
 	fails += _check(Balance.fishing_food(40, 1, Balance.FISH_VILLAGE) == 25 and Balance.fishing_food(40, 3, Balance.FISH_VILLAGE) == 36, "어촌 식량 배율 ×2.8/×4.0")
 	fails += _check(Balance.tower_atk(Balance.FORTRESS, 1) == 11.0 and Balance.tower_range(Balance.FORTRESS, 3) == 5.0 and Balance.tower_atk(Balance.TOWER, 3) == 8.0, "요새·방어탑 공격·사거리")
 	# 필드: 진화하면 새 건물 레벨 1, 수입이 바뀐다
@@ -39,10 +39,10 @@ func _initialize() -> void:
 	f.build(Balance.HOUSE, Vector2i(3, 2), 3)
 	var g0: int = f.income().x
 	f.evolve(Vector2i(3, 2), Balance.MANSION)
-	fails += _check(f.buildings[Vector2i(3, 2)] == Balance.MANSION and f.levels[Vector2i(3, 2)] == 1 and f.hp[Vector2i(3, 2)] == 100.0, "집 → 저택 레벨 1, 체력 100")
-	fails += _check(f.income().x == g0 - 24 + 34, "저택 Lv1 골드 +34 (집 Lv3 +24 대체)")
+	fails += _check(f.buildings[Vector2i(3, 2)] == Balance.MANSION and f.levels[Vector2i(3, 2)] == 1 and f.hp[Vector2i(3, 2)] == 60.0, "집 → 저택 레벨 1, 체력 60")
+	fails += _check(f.income().x == g0 - 12 + 17, "저택 Lv1 골드 +17 (집 Lv3 +12 대체)")
 	f.upgrade(Vector2i(3, 2))
-	fails += _check(f.levels[Vector2i(3, 2)] == 2 and f.hp[Vector2i(3, 2)] == 150.0, "저택도 레벨 2로 올라가고 체력 +50%")
+	fails += _check(f.levels[Vector2i(3, 2)] == 2 and f.hp[Vector2i(3, 2)] == 90.0, "저택도 레벨 2로 올라가고 체력 +50%")
 	# 메인 화면 흐름: 레벨 3 도서관 → 천문학 뒤 대학
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	gs.researched["astronomy"] = true

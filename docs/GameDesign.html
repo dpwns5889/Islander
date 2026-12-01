@@ -57,7 +57,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-01</li>
-<li>게임 버전: 0.2.19</li>
+<li>게임 버전: 0.2.20</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -193,7 +193,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고(모래 위 도시는 체력이 절반, 3장) 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
 <li><strong>이동</strong>: 땅 위로만 걷고 다른 섬으로는 항구 보트로 건넌다(6장).</li>
 <li><strong>위험</strong>: 해적은 병사와 똑같이 같은 섬의 가장 가까운 아군 유닛(병사·개척자)을 노린다. 개척자는 반격하지 않는다. 죽으면 비용을 돌려받지 못한다.</li>
-<li><strong>도시가 늘면</strong>: 분대 수 상한 +1(6장), 기본 골드 +20과 연구수치 +1(5장), 적 배율 +0.15(6장), 개척자 비용 증가.</li>
+<li><strong>도시가 늘면</strong>: 분대 수 상한 +1(6장), 기본 골드 +10과 연구수치 +1(5장), 적 배율 +0.15(6장), 개척자 비용 증가.</li>
 </ul>
 <h2 id="5">5. 건물, 자원, 연구</h2>
 <p>자원은 <strong>골드</strong>, <strong>식량</strong>, <strong>연구포인트</strong> 세 가지다. 건물은 모두 1칸이다. 표의 "생산 틱마다" 효과는 10초마다 받는다(2장).</p>
@@ -213,15 +213,15 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>집</td>
 <td>20골드</td>
-<td>50</td>
+<td>30</td>
 <td>처음부터</td>
 <td>평원·모래·숲</td>
-<td>생산 틱마다 골드 +10</td>
+<td>생산 틱마다 골드 +5</td>
 </tr>
 <tr>
 <td>밭</td>
 <td>25골드</td>
-<td>50</td>
+<td>30</td>
 <td>처음부터</td>
 <td>평원·숲 (<strong>모래 불가</strong>)</td>
 <td>생산 틱마다 식량 +5 (강 옆 +20%, 3장)</td>
@@ -229,7 +229,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>병영</td>
 <td>30골드</td>
-<td>100</td>
+<td>60</td>
 <td>처음부터</td>
 <td>평원·모래·숲 (도시 영역 안)</td>
 <td><strong>분대 생산</strong>(근접 3명, 원거리 2명은 연구 궁술 필요). 골드·식량을 내고 대기열에 넣는다. 병종은 병영 레벨로 정해짐(6장). 짓는 개수 제한은 없다</td>
@@ -245,7 +245,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>항구</td>
 <td>50골드</td>
-<td>80</td>
+<td>50</td>
 <td>처음부터 가능</td>
 <td>평원·모래·숲, 물(해안)과 맞닿은 칸</td>
 <td>인접 바다에 보트 1척(탑승 4명). 섬 사이 병사 수송</td>
@@ -253,7 +253,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>시장</td>
 <td>50골드</td>
-<td>70</td>
+<td>40</td>
 <td>연구: 수학</td>
 <td>평원·모래·숲</td>
 <td><strong>4방향으로 붙은 집</strong>의 생산 골드 +25%(붙은 시장이 여럿이면 가장 높은 레벨 하나만, 연구 "수학" +20%와 더해서 곱한다)</td>
@@ -261,7 +261,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>낚시터</td>
 <td>25골드</td>
-<td>50</td>
+<td>30</td>
 <td>연구: 낚시</td>
 <td><strong>해안</strong></td>
 <td>생산 틱마다 식량 (아래 "낚시터 생산량")</td>
@@ -269,7 +269,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>교역소</td>
 <td>40골드</td>
-<td>70</td>
+<td>40</td>
 <td>연구: 상업</td>
 <td><strong>해안</strong>(<strong>열린 바다</strong>와 이어진 칸), 맵에 1개만</td>
 <td>지은 지 2분 뒤부터 6분마다 거래 NPC 방문(5.6)</td>
@@ -277,7 +277,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>도서관 (임시명)</td>
 <td>40골드</td>
-<td>60</td>
+<td>40</td>
 <td>처음부터</td>
 <td>평원·모래·숲</td>
 <td>생산 틱마다 <strong>연구수치 +3</strong> (5.4)</td>
@@ -285,7 +285,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>대학 (전 학술원)</td>
 <td>(건설 불가)</td>
-<td>120</td>
+<td>80</td>
 <td><strong>진화 전용</strong>(도서관 레벨 3 + 연구: 천문학)</td>
 <td>도서관 자리</td>
 <td>생산 틱마다 <strong>연구수치 +6</strong> (천문학 보너스 +1 포함 +7) (5.4, 5.2.1)</td>
@@ -293,7 +293,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>천문대</td>
 <td>60골드</td>
-<td>100</td>
+<td>60</td>
 <td>연구: 천문학</td>
 <td><strong>산 칸 전용</strong>(도시 영역 안)</td>
 <td>생산 틱마다 <strong>연구수치 +4</strong> (5.4)</td>
@@ -301,7 +301,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>방어탑</td>
 <td>40골드</td>
-<td>200</td>
+<td>100</td>
 <td>연구: 궁술</td>
 <td>평원·모래·숲·산</td>
 <td>빈 땅에 바로 짓는다. 사거리 안의 <strong>해적을 자동 공격</strong>(1초마다)</td>
@@ -309,15 +309,15 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <tr>
 <td>광산</td>
 <td>60골드</td>
-<td>100</td>
+<td>60</td>
 <td>연구: 채광</td>
 <td><strong>산 칸 전용</strong></td>
-<td>생산 틱마다 골드 +20</td>
+<td>생산 틱마다 골드 +10</td>
 </tr>
 <tr>
 <td>도시</td>
 <td>(개척자)</td>
-<td>300</td>
+<td>100</td>
 <td>-</td>
 <td>-</td>
 <td>도시 레벨(5.3). 개척자로 늘린다(4장). 자동 공격은 없다</td>
@@ -325,7 +325,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </tbody>
 </table>
 <ul>
-<li>수입: 생산 틱마다 집·광산 골드 + 밭·낚시터 식량. <strong>도시 영역 안의 것만</strong> 센다(5.3). 여기에 <strong>도시마다 기본 골드 +20</strong>이 더해진다(살아 있는 도시 수만큼, 건물이 없어도 받는다).</li>
+<li>수입: 생산 틱마다 집·광산 골드 + 밭·낚시터 식량. <strong>도시 영역 안의 것만</strong> 센다(5.3). 여기에 <strong>도시마다 기본 골드 +10</strong>이 더해진다(살아 있는 도시 수만큼, 건물이 없어도 받는다).</li>
 <li><strong>낚시터</strong>는 땅이 아니라 <strong>물 위</strong>에 짓는다(해안 칸). 배는 그 칸을 지나지 못한다. 상륙한 해적은 <strong>같은 섬의 육지 쪽</strong>(낚시터와 4방향으로 닿은 땅 칸)에서 낚시터를 공격할 수 있다. 낚시터와 닿은 땅이 없는 섬의 해적은 노리지 못한다.</li>
 <li><strong>낚시터 생산량</strong>: 낚시터 칸에 4방향으로 닿은 바다에서 시작해 <strong>물길로 이어진 바다 칸 전체</strong>(거리 제한 없음)의 수 n을 센다(최대 40까지만 센다). 식량 = min(9, 3 + ⌊n/6⌋)이고, 레벨 2는 ×1.5, 레벨 3은 ×2(내림)이다. 물가가 넓을수록 많이 나온다. 바깥 바다와 이어진 곳은 곧 40칸을 넘어 식량 9가 되고, 섬 안에 갇힌 작은 호수는 호수 칸 수만큼만 센다(이어진 물이 없으면 식량 3).</li>
 <li><strong>열린 바다</strong>: 교역소는 낚시터처럼 <strong>물 위</strong>에 짓고, 그 물 칸이 <strong>맵 가장자리 바다와 이어져</strong> 있어야 한다. 섬 안에 갇힌 호수 위에는 지을 수 없다. 지형은 바뀌지 않으므로 지을 때만 검사한다.</li>
@@ -360,8 +360,8 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>집</td>
 <td>20</td>
 <td>30</td>
-<td>골드 +16</td>
-<td>골드 +24</td>
+<td>골드 +8</td>
+<td>골드 +12</td>
 </tr>
 <tr>
 <td>밭</td>
@@ -430,15 +430,15 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>광산</td>
 <td>60</td>
 <td>90</td>
-<td>골드 +32</td>
-<td>골드 +48</td>
+<td>골드 +16</td>
+<td>골드 +24</td>
 </tr>
 <tr>
 <td>방어탑</td>
 <td>40</td>
 <td>60</td>
-<td>공격 6, 사거리 3.5칸, 체력 300</td>
-<td>공격 8, 사거리 4칸, 체력 400</td>
+<td>공격 6, 사거리 3.5칸, 체력 150</td>
+<td>공격 8, 사거리 4칸, 체력 200</td>
 </tr>
 </tbody>
 </table>
@@ -451,7 +451,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li>기본 건물 6종은 <strong>레벨 3에서 한 번 더 진화</strong>한다. 진화하면 이름과 모습이 바뀌고 <strong>새 건물 레벨 1</strong>에서 시작하며, 진화한 건물도 레벨 3까지 올릴 수 있다(레벨업 비용은 5.2와 같은 규칙: 레벨 2는 건설 비용 ×1, 레벨 3은 ×1.5). 진화는 건물당 1회뿐이다.</li>
 <li><strong>진화 없는 건물</strong>: 병영, 항구, 시장, 교역소, 천문대.</li>
 <li><strong>진화 건물은 건설 목록에 나오지 않는다.</strong> 기본 건물을 레벨 3까지 올린 뒤 <strong>해금 연구</strong>를 마치면 진화로만 얻는다. 기본 건물은 해금 뒤에도 계속 지을 수 있다. 천문학은 "천문대·<strong>대학</strong> 해금"으로 바뀌고 직접 건설하던 학술원은 없어졌다(대학이 대체).</li>
-<li><strong>비용</strong>: 레벨 3 건물을 진화시키는 비용은 진화 건물 건설 비용(아래 표)의 <strong>70%</strong>(반올림)다. 진화 건물의 체력은 기본 건물의 <strong>2배</strong>다(대학은 기본 70의 1.7배인 120, 도서관 60의 2배)(레벨 보너스 +50%/+100%는 그대로).</li>
+<li><strong>비용</strong>: 레벨 3 건물을 진화시키는 비용은 진화 건물 건설 비용(아래 표)의 <strong>70%</strong>(반올림)다. 진화 건물의 체력은 기본 건물의 <strong>2배</strong>다(대학 80 = 도서관 40의 2배)(레벨 보너스 +50%/+100%는 그대로).</li>
 <li><strong>원칙</strong>: 진화 직후(레벨 1)는 진화 전 레벨 3보다 <strong>약 +40%</strong>, 진화 건물 레벨 3은 진화 전 레벨 3의 <strong>약 2배</strong>다.</li>
 </ul>
 <table>
@@ -479,8 +479,8 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>화폐</td>
 <td>40</td>
 <td>28</td>
-<td>골드 +34 / +41 / +48</td>
-<td>+24</td>
+<td>골드 +17 / +21 / +24</td>
+<td>+12</td>
 </tr>
 <tr>
 <td>밭 → <strong>농장</strong></td>
@@ -503,16 +503,16 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>용광로</td>
 <td>120</td>
 <td>84</td>
-<td>골드 +67 / +82 / +96</td>
-<td>+48</td>
+<td>골드 +34 / +41 / +48</td>
+<td>+24</td>
 </tr>
 <tr>
 <td>방어탑 → <strong>요새</strong></td>
 <td>공학</td>
 <td>80</td>
 <td>56</td>
-<td>공격 11 / 13 / 16, 사거리 4.5 / 4.75 / 5칸, 체력 400 / 600 / 800</td>
-<td>8, 4칸, 400</td>
+<td>공격 11 / 13 / 16, 사거리 4.5 / 4.75 / 5칸, 체력 200 / 300 / 400</td>
+<td>8, 4칸, 200</td>
 </tr>
 </tbody>
 </table>
@@ -597,7 +597,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li>언제든 왼쪽 패널의 "연구"를 연다(창을 열어도 시간은 흐른다). <strong>트리의 연구 버튼은 이름과 비용만 보여 주고</strong>, 누르면 <strong>오른쪽 상세 창</strong>에 효과·비용·선행 연구(완료 여부)가 나온다. 상세 창의 "연구하기" 버튼을 눌러야 연구포인트를 쓰고 즉시 적용된다. 취소·재분배는 없다.</li>
 <li><strong>문명5식 트리</strong>: 총 14개이고 4열로 놓는다. 연구마다 <strong>선행 연구</strong>가 있고(없는 것, 하나, 둘), 선행을 <strong>모두</strong> 마쳐야 열린다. 갈래를 가로지르는 선행이 있다. 연구 화면은 열을 왼쪽에서 오른쪽으로 놓고 선행에서 후속으로 선을 그린다(마친 선행의 선은 밝게).</li>
 <li><strong>모든 연구의 비용은 연구포인트 1점</strong>으로 고정이다. 전부 연구하려면 14점이 필요하다.</li>
-<li><strong>연구수치</strong>: 과학 건물(도서관·대학·천문대)이 <strong>생산 틱마다</strong> 레벨에 따른 연구수치를 쌓는다. <strong>살아 있는 도시마다 생산 틱마다 연구수치 +1</strong>도 받는다(건물이 없어도 받는다). 연구수치로 연구포인트를 얻는 데 필요한 양은 <strong>뒤로 갈수록 커진다</strong>: 첫 포인트는 5, 이후 포인트마다 1씩 늘어난다(5, 6, 7, 8 …, n번째 포인트는 4+n). 기준을 넘을 때마다 연구포인트 +1을 얻고 남는 수치는 이월한다. 기준을 세는 것은 연구수치로 얻은 포인트만이다(거래·유적지로 얻은 포인트는 세지 않는다). 14점까지 필요한 연구수치는 누적 161이다. 상단에 "연구포인트 n (쌓인 수치/다음 기준, +분당 수치)"로 표시한다. 연구포인트를 얻는 다른 길은 교역 NPC 거래와 유적지다.</li>
+<li><strong>연구수치</strong>: 과학 건물(도서관·대학·천문대)이 <strong>생산 틱마다</strong> 레벨에 따른 연구수치를 쌓는다. <strong>살아 있는 도시마다 생산 틱마다 연구수치 +1</strong>도 받는다(건물이 없어도 받는다). 연구수치로 연구포인트를 얻는 데 필요한 양은 <strong>뒤로 갈수록 커진다</strong>: 첫 포인트는 10, 이후 포인트마다 2씩 늘어난다(10, 12, 14, 16 …, n번째 포인트는 8+2n). 연구 속도를 절반으로 하려고 생산량 대신 기준을 2배로 했다(0.2.20). 기준을 넘을 때마다 연구포인트 +1을 얻고 남는 수치는 이월한다. 기준을 세는 것은 연구수치로 얻은 포인트만이다(거래·유적지로 얻은 포인트는 세지 않는다). 14점까지 필요한 연구수치는 누적 322이다. 상단에 "연구포인트 n (쌓인 수치/다음 기준, +분당 수치)"로 표시한다. 연구포인트를 얻는 다른 길은 교역 NPC 거래와 유적지다.</li>
 </ul>
 <table>
 <thead>
@@ -702,14 +702,14 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </ul>
 <h3 id="55">5.5 도시 파괴</h3>
 <ul>
-<li>도시마다 체력 300이고(피해는 남고 골드로 수리한다, 5.2.2), 적은 도시도 일반 건물처럼 가까운 대상으로 노린다. <strong>도시는 공격하지 않는다.</strong> 도시 하나가 파괴돼도 게임은 계속되고, <strong>모든 도시가 파괴되면 패배</strong>한다.</li>
+<li>도시마다 체력 100이고(피해는 남고 골드로 수리한다, 5.2.2), 적은 도시도 일반 건물처럼 가까운 대상으로 노린다. <strong>도시는 공격하지 않는다.</strong> 도시 하나가 파괴돼도 게임은 계속되고, <strong>모든 도시가 파괴되면 패배</strong>한다.</li>
 <li><strong>도시 파괴의 손해</strong></li>
 <li>파괴된 도시는 <strong>복구되지 않고 영구히 사라진다</strong>(그 칸은 빈 땅). 다시 늘리려면 개척자를 보낸다.</li>
 <li>도시가 파괴되는 순간마다 한 번씩 보유 <strong>골드와 식량이 30% 줄어든다</strong>(내림).</li>
 <li>남은 도시의 레벨·식량 누적, 연구포인트, 연구한 항목은 줄지 않는다.</li>
 <li>분대 수 상한이 1 줄어든다. 이미 있는 분대는 남고, 상한 아래로 내려갈 때까지 새로 생산할 수 없다.</li>
 <li><strong>공유</strong>: 도시 레벨과 식량 누적은 도시마다 따로이고, 자원·연구포인트는 하나다.</li>
-<li><strong>UI</strong>: 도시가 공격받으면 상단에 "도시 2/3 · 체력 300·120 · 영구 손실 1"처럼 남은 도시 수와 체력을 보여 준다.</li>
+<li><strong>UI</strong>: 도시가 공격받으면 상단에 "도시 2/3 · 체력 100·40 · 영구 손실 1"처럼 남은 도시 수와 체력을 보여 준다.</li>
 </ul>
 <h3 id="56-npc">5.6 교역소와 거래 NPC</h3>
 <ul>
@@ -1497,6 +1497,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.19</td>
 <td>2026-12-01</td>
 <td><strong>강 옆 밭, 공사 중 방어탑</strong><br>- 강과 4방향으로 닿은 밭·농장 식량 +20%(농기구·풍차와 덧셈)<br>- 새로 짓는 방어탑이 공사 중에 발사 효과·소리를 내던 문제 수정(피해는 원래 0)</td>
+</tr>
+<tr>
+<td>0.2.20</td>
+<td>2026-12-01</td>
+<td><strong>경제·체력 조정</strong><br>- 생산 골드 절반: 집 5/8/12, 저택 17/21/24, 광산 10/16/24, 제련소 34/41/48, 도시 기본 골드 +10<br>- 연구 속도 절반: 연구포인트 기준 10부터 2씩 증가(생산 연구수치는 그대로)<br>- 건물 체력: 도시 100, 기본 건물 30~100(집·밭·낚시터 30, 도서관·시장·교역소 40, 항구 50, 병영·광산·천문대 60, 방어탑 100), 진화 건물은 기본의 2배</td>
 </tr>
 </tbody>
 </table></main></body></html>
