@@ -46,12 +46,13 @@ func _initialize() -> void:
 	var full_gold: int = f.income().x
 	var house_gold: float = Balance.house_gold(1)
 	fails += _check(f.repair_cost(house) == 0 and f.total_repair_cost() == 0, "멀쩡하면 수리비 0")
-	# 체력 50: 60%는 1단계, 30%는 2단계
-	f.damage(house, 20.0)
+	# 60%는 1단계, 30%는 2단계 (최대 체력의 비율로 깎는다)
+	var mh: float = f.max_hp(house)
+	f.damage(house, mh * 0.4)
 	meshes.append(mi.mesh)
 	fails += _check(meshes[1] != meshes[0] and (mi.material_override as ShaderMaterial).get_shader_parameter("albedo") == Color.WHITE, "60%: dmg1 모델, 색은 그대로")
 	fails += _check(absf((full_gold - f.income().x) - house_gold * 0.25) <= 1.0, "1단계: 집 골드 75%% (줄어든 값 %d)" % (full_gold - f.income().x))
-	f.damage(house, 15.0)
+	f.damage(house, mh * 0.3)
 	meshes.append(mi.mesh)
 	fails += _check(meshes[2] != meshes[1] and is_equal_approx(f.performance(house), 0.5), "30%: dmg2 모델, 성능 50%")
 	fails += _check(f.repair_cost(house) == 7, "수리비: 20G × 70%% × 50%% = 7 (실제 %d)" % f.repair_cost(house))
@@ -60,7 +61,7 @@ func _initialize() -> void:
 	fails += _check(main.repair_button.visible and main.repair_button.text == "수리 7G" and main.upgrade_button.disabled and not Instant.upgrade(main), "패널: 수리 버튼, 강화 불가")
 	fails += _check("파손 2단계" in main.upgrade_effect.text and "성능 50%" in main.upgrade_effect.text, "패널 설명: " + main.upgrade_effect.text)
 	# 병영 병사는 건물 체력에 비례
-	f.damage(barracks, 70.0)
+	f.damage(barracks, f.max_hp(barracks) * 0.7)
 	var b: Battle = Battle.new()
 	b.setup(f, gs)
 	b._new_squad("melee", Balance.U_GUARD, 3, barracks)
@@ -70,14 +71,15 @@ func _initialize() -> void:
 	# 웨이브가 끝나도 피해가 남는다
 	var castle: MeshInstance3D = f._nodes[f.hq][0]
 	var castle_full: Mesh = castle.mesh
-	f.damage(f.hq, 150.0)
+	var hq_full: float = f.hq_max(f.hq)
+	f.damage(f.hq, hq_full * 0.5)
 	var castle_hurt: Mesh = castle.mesh
 	fails += _check(castle_full != null and castle_hurt != castle_full, "본부: 체력 50%면 파손 모델")
 	var left: float = f.hp[house]
 	main.call_wave()
 	main.battle.clear_enemies()
 	main.advance(0.1)
-	fails += _check(main.battle.enemies_left() == 0 and f.hp[house] == left and f.hq_hp == 150.0, "웨이브 뒤에도 건물·본부 피해가 남는다")
+	fails += _check(main.battle.enemies_left() == 0 and f.hp[house] == left and is_equal_approx(f.hq_hp, hq_full * 0.5), "웨이브 뒤에도 건물·본부 피해가 남는다")
 	# 본부 선택과 수리
 	gs.gold = 1000
 	fails += _check(main.select_building(f.hq) and main.repair_button.text == "수리 25G" and not main.upgrade_button.visible, "본부 패널: 수리 25G")
@@ -101,7 +103,7 @@ func _initialize() -> void:
 	var old: Vector2i = f.hq
 	f.damage(old, 9999.0)
 	f.build(Balance.MARKET, old)
-	f.damage(old, 40.0)
+	f.damage(old, 10.0)
 	fails += _check(not f.variants.has(old) and (f._nodes[old][0] as MeshInstance3D).mesh is BoxMesh, "본부 자리의 새 건물")
 	print("M31 점검 실패 %d건" % fails)
 	quit(fails)

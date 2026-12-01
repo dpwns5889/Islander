@@ -20,7 +20,7 @@ func _initialize() -> void:
 	fails += _check(not f.can_build(Balance.HOUSE, Vector2i(0, 0)), "바다에 건설 불가")
 	f.build(Balance.HOUSE, Vector2i(6, 6))
 	fails += _check(not f.can_build(Balance.HOUSE, Vector2i(6, 6)), "이미 건물이 있으면 불가")
-	fails += _check(f.income() == Vector2i(10, 0), "집 1채 = 골드 10, 평원 식량 없음")
+	fails += _check(f.income() == Vector2i(5, 0), "집 1채 = 골드 5, 평원 식량 없음")
 	# 모래 위: 집·항구만, 집은 골드 15
 	var s: Piece = Piece.new()
 	s.cells.assign([Vector2i(0, 0), Vector2i(1, 0)])
@@ -29,7 +29,7 @@ func _initialize() -> void:
 	fails += _check(f.can_build(Balance.BARRACKS, Vector2i(12, 5)) and f.can_build(Balance.MARKET, Vector2i(12, 5)), "모래에 병영·시장 가능")
 	fails += _check(not f.can_build(Balance.FARM, Vector2i(12, 5)), "모래에 밭 불가")
 	f.build(Balance.HOUSE, Vector2i(12, 5))
-	fails += _check(f.income() == Vector2i(20, 0), "모래 집도 +10")
+	fails += _check(f.income() == Vector2i(10, 0), "모래 집도 +5")
 	# 자원
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	fails += _check(gs.gold == Balance.START_GOLD, "시작 골드")

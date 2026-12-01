@@ -1145,9 +1145,9 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		elif buildings[c] == Balance.SMELTER:
 			gold += Balance.SMELTER_GOLD_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.FARM:
-			food += Balance.FARM_FOOD_LV[levels[c] - 1] * farm_mult * performance(c)
+			food += Balance.FARM_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.FARMSTEAD:
-			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * farm_mult * performance(c)
+			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.FISHERY or buildings[c] == Balance.FISH_VILLAGE:
 			food += fishing_food(c)
 	gold += Balance.HQ_BASE_GOLD * (hqs.size() if owner.x == -999 else 1) # 살아 있는 본부마다 기본 골드 (기획서 5.1)
@@ -1156,6 +1156,14 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 	if techs.has("currency"):
 		gold *= Balance.CURRENCY_GOLD_MULT
 	return Vector2i(floori(gold), floori(food))
+
+
+## 강과 4방향으로 닿은 밭·농장의 식량 보너스 (기획서 3장)
+func _river_bonus(c: Vector2i) -> float:
+	for d in DIRS:
+		if cells.get(c + d, -1) == Piece.RIVER:
+			return Balance.RIVER_FARM_BONUS
+	return 0.0
 
 
 ## 생산을 세는 칸인지: owner가 없으면 영역 안, 있으면 그 본부 영역 안

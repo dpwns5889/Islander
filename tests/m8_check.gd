@@ -9,11 +9,11 @@ func _initialize() -> void:
 	fails += _check(Balance.hq_level_food(19) == 785 and Balance.hq_level_food(20) == 875 and Balance.hq_level_food(21) == 970 and Balance.hq_level_food(22) == 1070, "레벨 20 이후도 이어서 오른다 (875/970/1070)")
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	fails += _check(gs.research_points == 0, "시작: 연구포인트 0")
-	# 연구수치: 기준(5, 6, 7 …)마다 연구포인트 +1, 남는 수치는 이월
+	# 연구수치: 기준(10, 12, 14 …)마다 연구포인트 +1, 남는 수치는 이월
 	gs.reset()
 	fails += _check(gs.add_research_progress(4) == 0 and gs.research_progress == 4, "연구수치 4: 연구포인트 없음")
-	fails += _check(gs.add_research_progress(3) == 1 and gs.research_progress == 2 and gs.research_points == 1, "누적 7: 첫 포인트(기준 5), 2 이월")
-	fails += _check(gs.add_research_progress(20) == 3 and gs.research_progress == 1 and gs.research_points == 4 and Balance.research_threshold(gs.research_gained) == 9, "기준 6·7·8을 차례로 넘어 +3, 다음 기준 9")
+	fails += _check(gs.add_research_progress(9) == 1 and gs.research_progress == 3 and gs.research_points == 1, "누적 13: 첫 포인트(기준 10), 3 이월")
+	fails += _check(gs.add_research_progress(40) == 3 and gs.research_progress == 1 and gs.research_points == 4 and Balance.research_threshold(gs.research_gained) == 18, "기준 12·14·16을 차례로 넘어 +3, 다음 기준 18")
 	var rf: Field = preload("res://tests/small_field.gd").make()
 	var rp: Piece = Piece.new()
 	for i in 4:
@@ -32,7 +32,7 @@ func _initialize() -> void:
 	var g0: int = rf.income().x
 	rf.build(Balance.MARKET, Vector2i(5, 2))
 	var g1: int = rf.income().x
-	fails += _check(g0 == 10 and g1 == 12, "집 10골드 → 시장 옆 12골드 (%d → %d)" % [g0, g1])
+	fails += _check(g0 == 5 and g1 == 6, "집 5골드 → 시장 옆 6골드 (%d → %d)" % [g0, g1])
 	gs.reset()
 	fails += _check(gs.research_points == 0, "재시작하면 초기화")
 	print("M8 점검 실패 %d건" % fails)

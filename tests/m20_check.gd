@@ -18,14 +18,14 @@ func _initialize() -> void:
 	fails += _check(not f.can_build(Balance.MINE, Vector2i(5, 5)), "평원에는 광산을 못 짓는다")
 	fails += _check(not f.can_build(Balance.HOUSE, m), "산에 집은 못 짓는다")
 	f.build(Balance.MINE, m)
-	fails += _check(f.income().x == 20, "광산 Lv1 골드 +20 (%d)" % f.income().x)
+	fails += _check(f.income().x == 10, "광산 Lv1 골드 +10 (%d)" % f.income().x)
 	f.upgrade(m)
 	f.upgrade(m)
-	fails += _check(f.income().x == 48, "광산 Lv3 골드 +48 (%d)" % f.income().x)
+	fails += _check(f.income().x == 24, "광산 Lv3 골드 +24 (%d)" % f.income().x)
 	f.hqs[Vector2i(6, 5)] = 1.0
-	fails += _check(f.income().x == 68, "본부 1개 기본 골드 +20 (%d)" % f.income().x)
+	fails += _check(f.income().x == 34, "본부 1개 기본 골드 +10 (%d)" % f.income().x)
 	f.hqs[Vector2i(7, 5)] = 1.0
-	fails += _check(f.income().x == 88, "본부마다 +20 (%d)" % f.income().x)
+	fails += _check(f.income().x == 44, "본부마다 +10 (%d)" % f.income().x)
 	print("광산·본부 골드 점검 실패 %d건" % fails)
 	quit(fails)
 

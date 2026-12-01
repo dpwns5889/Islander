@@ -59,14 +59,25 @@ func _initialize() -> void:
 	fails += _check(not f.can_build(Balance.FARM, sand) and f.can_build(Balance.BARRACKS, sand), "모래: 밭 불가, 병영 가능")
 	fails += _check(f.can_build(Balance.FARM, forest) and f.can_build(Balance.MARKET, forest) and f.can_build(Balance.BARRACKS, forest), "숲: 밭·시장·병영 가능")
 	f.build(Balance.TOWER, sand)
-	fails += _check(f.max_hp(sand) == 100.0 and f.hp[sand] == 100.0, "모래 위 방어탑 체력 200 → 100")
+	fails += _check(f.max_hp(sand) == 50.0 and f.hp[sand] == 50.0, "모래 위 방어탑 체력 100 → 50")
 	f.upgrade(sand)
-	fails += _check(f.max_hp(sand) == 150.0, "레벨 2도 절반 (150)")
-	fails += _check(f.hq_max(sand) == Balance.HQ_HP * 0.5 and f.hq_max(forest) == Balance.HQ_HP, "모래 위 도시 체력 150")
+	fails += _check(f.max_hp(sand) == 75.0, "레벨 2도 절반 (75)")
+	fails += _check(f.hq_max(sand) == Balance.HQ_HP * 0.5 and f.hq_max(forest) == Balance.HQ_HP, "모래 위 도시 체력 50")
 	f.build(Balance.HOUSE, forest)
 	f.start_job(forest, "build", 0)
 	fails += _check(f.jobs[forest]["left"] == Balance.BUILD_TIME * 2.0, "숲 공사 20초")
 	fails += _check(f.income().y == 0, "평원 칸 식량 없음 (식량 %d)" % f.income().y)
+	# 강 옆 밭: 식량 +20%, 농기구·풍차와 덧셈 (밭 레벨 3 = 12)
+	var bank: Vector2i = Vector2i(-1, -1)
+	for c: Vector2i in f.river_h:
+		for d in Field.DIRS:
+			if bank.x < 0 and f.can_build(Balance.FARM, c + d):
+				bank = c + d
+	f.build(Balance.FARM, bank)
+	f.upgrade(bank)
+	f.upgrade(bank)
+	fails += _check(f.income().y == floori(12 * 1.2), "강 옆 밭 12 × 1.2 (식량 %d)" % f.income().y)
+	fails += _check(f.income({"tools": true, "windmill": true}).y == 24, "농기구·풍차와 더해 +100%% (식량 %d)" % f.income({"tools": true, "windmill": true}).y)
 	print("점검 실패 %d건" % fails)
 	quit()
 

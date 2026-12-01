@@ -25,24 +25,24 @@ const EVOLVE_COST_RATE: float = 0.7 ## 기존 레벨 3 건물을 진화시키는
 
 ## cost: 건설 골드, hp: 체력(M3부터), sand: 모래 위 건설 가능 여부, sea: 인접 바다 필요 여부
 const BUILDINGS: Dictionary = {
-	HOUSE: {"name": "집", "cost": 20, "hp": 50, "sand": true, "sea": false, "evolves_to": MANSION, "model": "house", "color": Color(0.6, 0.4, 0.2)},
-	PORT: {"name": "항구", "cost": 50, "hp": 80, "sand": true, "sea": true, "color": Color(0.15, 0.25, 0.6)},
-	BARRACKS: {"name": "병영", "cost": 30, "hp": 100, "sand": true, "sea": false, "model": "barracks", "color": Color(0.45, 0.45, 0.5)},
-	MARKET: {"name": "시장", "cost": 50, "hp": 70, "tech": "math", "sand": true, "sea": false, "color": Color(0.85, 0.65, 0.1)},
-	FARM: {"name": "밭", "cost": 25, "hp": 50, "sand": false, "sea": false, "evolves_to": FARMSTEAD, "model": "field", "color": Color(0.35, 0.55, 0.2)},
-	FISHERY: {"name": "낚시터", "cost": 25, "hp": 50, "sand": true, "sea": false, "tech": "fishing", "on_water": true, "evolves_to": FISH_VILLAGE, "model": "fishery", "color": Color(0.2, 0.65, 0.75)},
-	TRADING_POST: {"name": "교역소", "cost": 40, "hp": 70, "tech": "commerce", "sand": true, "sea": false, "on_water": true, "open_sea": true, "unique": true, "color": Color(0.7, 0.35, 0.75)},
-	LIBRARY: {"name": "도서관", "cost": 40, "hp": 60, "sand": true, "sea": false, "evolves_to": LAB, "model": "library", "color": Color(0.55, 0.35, 0.65)},
-	LAB: {"name": "대학", "cost": 80, "hp": 120, "tech": "astronomy", "sand": true, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
-	MINE: {"name": "광산", "cost": 60, "hp": 100, "tech": "mining", "sand": false, "sea": false, "mountain_only": true, "evolves_to": SMELTER, "model": "mine", "color": Color(0.5, 0.45, 0.4)},
-	SHOOTING_RANGE: {"name": "사격장", "cost": 30, "hp": 100, "tech": "archery", "sand": false, "sea": false, "model": "archery_range", "color": Color(0.3, 0.5, 0.35)},
-	OBSERVATORY: {"name": "천문대", "cost": 60, "hp": 100, "tech": "astronomy", "sand": false, "sea": false, "mountain_only": true, "model": "observatory", "color": Color(0.3, 0.3, 0.6)},
-	TOWER: {"name": "방어탑", "cost": 40, "hp": 200, "tech": "archery", "sand": true, "sea": false, "evolves_to": FORTRESS, "model": "defense_tower", "color": Color(0.35, 0.4, 0.55)},
-	MANSION: {"name": "저택", "cost": 40, "hp": 100, "tech": "currency", "sand": true, "sea": false, "color": Color(0.85, 0.6, 0.3)},
-	FARMSTEAD: {"name": "농장", "cost": 50, "hp": 100, "tech": "windmill", "sand": false, "sea": false, "color": Color(0.5, 0.75, 0.25)},
-	FISH_VILLAGE: {"name": "어촌", "cost": 50, "hp": 100, "tech": "waterwheel", "sand": true, "sea": false, "on_water": true, "color": Color(0.1, 0.45, 0.7)},
-	SMELTER: {"name": "제련소", "cost": 120, "hp": 200, "tech": "furnace", "sand": false, "sea": false, "mountain_only": true, "color": Color(0.7, 0.4, 0.3)},
-	FORTRESS: {"name": "요새", "cost": 80, "hp": 400, "tech": "engineering", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
+	HOUSE: {"name": "집", "cost": 20, "hp": 30, "sand": true, "sea": false, "evolves_to": MANSION, "model": "house", "color": Color(0.6, 0.4, 0.2)},
+	PORT: {"name": "항구", "cost": 50, "hp": 50, "sand": true, "sea": true, "color": Color(0.15, 0.25, 0.6)},
+	BARRACKS: {"name": "병영", "cost": 30, "hp": 60, "sand": true, "sea": false, "model": "barracks", "color": Color(0.45, 0.45, 0.5)},
+	MARKET: {"name": "시장", "cost": 50, "hp": 40, "tech": "math", "sand": true, "sea": false, "color": Color(0.85, 0.65, 0.1)},
+	FARM: {"name": "밭", "cost": 25, "hp": 30, "sand": false, "sea": false, "evolves_to": FARMSTEAD, "model": "field", "color": Color(0.35, 0.55, 0.2)},
+	FISHERY: {"name": "낚시터", "cost": 25, "hp": 30, "sand": true, "sea": false, "tech": "fishing", "on_water": true, "evolves_to": FISH_VILLAGE, "model": "fishery", "color": Color(0.2, 0.65, 0.75)},
+	TRADING_POST: {"name": "교역소", "cost": 40, "hp": 40, "tech": "commerce", "sand": true, "sea": false, "on_water": true, "open_sea": true, "unique": true, "color": Color(0.7, 0.35, 0.75)},
+	LIBRARY: {"name": "도서관", "cost": 40, "hp": 40, "sand": true, "sea": false, "evolves_to": LAB, "model": "library", "color": Color(0.55, 0.35, 0.65)},
+	LAB: {"name": "대학", "cost": 80, "hp": 80, "tech": "astronomy", "sand": true, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
+	MINE: {"name": "광산", "cost": 60, "hp": 60, "tech": "mining", "sand": false, "sea": false, "mountain_only": true, "evolves_to": SMELTER, "model": "mine", "color": Color(0.5, 0.45, 0.4)},
+	SHOOTING_RANGE: {"name": "사격장", "cost": 30, "hp": 60, "tech": "archery", "sand": false, "sea": false, "model": "archery_range", "color": Color(0.3, 0.5, 0.35)},
+	OBSERVATORY: {"name": "천문대", "cost": 60, "hp": 60, "tech": "astronomy", "sand": false, "sea": false, "mountain_only": true, "model": "observatory", "color": Color(0.3, 0.3, 0.6)},
+	TOWER: {"name": "방어탑", "cost": 40, "hp": 100, "tech": "archery", "sand": true, "sea": false, "evolves_to": FORTRESS, "model": "defense_tower", "color": Color(0.35, 0.4, 0.55)},
+	MANSION: {"name": "저택", "cost": 40, "hp": 60, "tech": "currency", "sand": true, "sea": false, "color": Color(0.85, 0.6, 0.3)},
+	FARMSTEAD: {"name": "농장", "cost": 50, "hp": 60, "tech": "windmill", "sand": false, "sea": false, "color": Color(0.5, 0.75, 0.25)},
+	FISH_VILLAGE: {"name": "어촌", "cost": 50, "hp": 60, "tech": "waterwheel", "sand": true, "sea": false, "on_water": true, "color": Color(0.1, 0.45, 0.7)},
+	SMELTER: {"name": "제련소", "cost": 120, "hp": 120, "tech": "furnace", "sand": false, "sea": false, "mountain_only": true, "color": Color(0.7, 0.4, 0.3)},
+	FORTRESS: {"name": "요새", "cost": 80, "hp": 200, "tech": "engineering", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
 }
 
 ## 건설 메뉴 카테고리 (아래에서 위로 펼쳐지는 드롭다운). 진화 건물은 목록에 없고 진화로만 얻는다 (기획서 5.2.1, 7.2)
@@ -100,7 +100,7 @@ const TOWER_RANGE_LV: Array[float] = [3.0, 3.5, 4.0]
 const FORTRESS_ATK_LV: Array[float] = [11.0, 13.0, 16.0] ## 요새 (기획서 5.2.1)
 const FORTRESS_RANGE_LV: Array[float] = [4.5, 4.75, 5.0]
 const TOWER_INTERVAL: float = 1.0
-const HQ_HP: float = 300.0
+const HQ_HP: float = 100.0
 const HQ_MODEL: String = "castle" ## 본부 모델: 레벨 구분 없이 놓을 때 번호를 무작위로 고른다 (기획서 7.2)
 const HQ_LOSS_RATE: float = 0.3 ## 본부가 파괴될 때마다 줄어드는 골드·식량 비율
 const BUILDING_EDGE: float = 0.5 ## 건물 칸 중심에서 가장자리까지 (건물 공격 거리는 가장자리부터 잰다) (기획서 6장)
@@ -203,12 +203,13 @@ const FOREST_SPEED: float = 0.7 ## 숲 위 이동속도 배율 (아군·적 모�
 const SEA_CROSS_SPEED: float = 0.4 ## 바닷길이 막혔을 때 해적이 바다 칸을 걸어 건너는 속도 배율 (기획서 6장)
 const RIVER_SPEED: float = 0.4 ## 강 위 이동속도 배율 (아군·적 모두) (기획서 3장)
 const SAND_HP_RATE: float = 0.5 ## 모래 위 건물·도시의 최대 체력 배율 (기획서 3장)
+const RIVER_FARM_BONUS: float = 0.2 ## 강과 4방향으로 닿은 밭·농장 식량 보너스 (농기구·풍차와 더한다) (기획서 3장)
 const FOREST_BUILD_RATE: float = 2.0 ## 숲 위 건설·레벨업·진화 시간 배율 (기획서 3장)
 ## 산에 지을 수 있는 건물 (평원·숲은 땅 건물 전부, 모래는 건물의 sand 값) (기획서 3장)
 const MOUNTAIN_BUILDINGS: Array[int] = [TOWER, FORTRESS, MINE, SMELTER, OBSERVATORY]
-const MINE_GOLD_LV: Array[int] = [20, 32, 48] ## 광산 정산 골드 (기획서 5.1)
-const SMELTER_GOLD_LV: Array[int] = [67, 82, 96] ## 제련소 정산 골드 (기획서 5.2.1)
-const HQ_BASE_GOLD: int = 20 ## 살아 있는 본부마다 웨이브 정산 때 받는 기본 골드 (기획서 5.1)
+const MINE_GOLD_LV: Array[int] = [10, 16, 24] ## 광산 정산 골드 (기획서 5.1)
+const SMELTER_GOLD_LV: Array[int] = [34, 41, 48] ## 제련소 정산 골드 (기획서 5.2.1)
+const HQ_BASE_GOLD: int = 10 ## 살아 있는 본부마다 웨이브 정산 때 받는 기본 골드 (기획서 5.1)
 
 const WIN_WAVE: int = 30 ## 이 웨이브를 이기면 승리 화면 (이후 무한 모드로 계속할 수 있다) (기획서 9.1)
 const ENEMY_CITY_RATE: float = 0.15 ## 도시가 하나 늘 때마다 적 체력·공격 증가량 (기획서 6장)
@@ -224,8 +225,8 @@ const DMG_PERF: Array[float] = [1.0, 0.75, 0.5] ## 파손 단계별 건물 성�
 const SOLDIER_DMG_FLOOR: float = 0.5 ## 병영 병사 능력 = 이 값 + (1 - 이 값) × 건물 체력 비율
 const REPAIR_RATE: float = 0.5 ## 건물 수리비 = 투자 골드 × 잃은 체력 비율 × 이 값
 const HQ_REPAIR_COST: int = 50 ## 본부 수리비 = 이 값 × 잃은 체력 비율
-const HOUSE_GOLD_LV: Array[int] = [10, 16, 24]
-const MANSION_GOLD_LV: Array[int] = [34, 41, 48] ## 저택 정산 골드 (기획서 5.2.1)
+const HOUSE_GOLD_LV: Array[int] = [5, 8, 12]
+const MANSION_GOLD_LV: Array[int] = [17, 21, 24] ## 저택 정산 골드 (기획서 5.2.1)
 const FARM_FOOD_LV: Array[int] = [5, 8, 12]
 const FARMSTEAD_FOOD_LV: Array[int] = [17, 20, 24] ## 농장 정산 식량 (기획서 5.2.1)
 const PORT_CAPACITY_LV: Array[int] = [4, 6, 8]
@@ -251,8 +252,8 @@ const LIBRARY_RESEARCH_LV: Array[int] = [3, 4, 5] ## 웨이브 정산 때 얻는
 const LAB_RESEARCH_LV: Array[int] = [6, 7, 9] ## 대학 (천문학 보너스 +1을 더하면 7/8/10, 대학은 천문학이 있어야 지을 수 있다) (기획서 5.2.1)
 const OBSERVATORY_RESEARCH_LV: Array[int] = [4, 6, 8] ## 천문학 보너스 +1이 이미 들어간 값 (기획서 5.4)
 const ASTRONOMY_BONUS: int = 1 ## 천문학 연구: 도서관·대학의 정산 연구수치 +1
-const RESEARCH_FIRST: int = 5 ## 첫 연구포인트에 필요한 연구수치 (기획서 5.4)
-const RESEARCH_STEP: int = 1 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다
+const RESEARCH_FIRST: int = 10 ## 첫 연구포인트에 필요한 연구수치 (기획서 5.4)
+const RESEARCH_STEP: int = 2 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다
 const HQ_RESEARCH: int = 1 ## 살아 있는 본부마다 정산 때 받는 연구수치
 
 

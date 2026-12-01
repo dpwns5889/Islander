@@ -12,7 +12,7 @@ func _initialize() -> void:
 	fails += _check(f.can_build(Balance.HOUSE, Vector2i(5, 5)) and not f.can_build(Balance.HOUSE, Vector2i(7, 5)), "건설은 영역 안에서만")
 	f.build(Balance.HOUSE, Vector2i(5, 5))
 	f.build(Balance.HOUSE, Vector2i(8, 5)) # 영역 밖에 지어진 집은 생산하지 않는다
-	fails += _check(f.income().x == 10, "영역 밖 집은 골드를 못 낸다 (%d)" % f.income().x)
+	fails += _check(f.income().x == Balance.HOUSE_GOLD_LV[0], "영역 밖 집은 골드를 못 낸다 (%d)" % f.income().x)
 	# 2. 레벨업: 영역과 붙은 칸이 1개씩 늘고, 겹친 본부는 하나로 이어진다
 	f.grow_territory(Vector2i(4, 5), 3)
 	fails += _check(f.territory.size() == 12, "레벨마다 영역 +1칸 (3칸 → %d)" % f.territory.size())
@@ -65,7 +65,7 @@ func _initialize() -> void:
 	var hp0: float = lf.hp[wcell]
 	for _i in 200:
 		b._pirate_turn(lone, 0.1)
-	fails += _check(lf.hp[wcell] < hp0 or not lf.buildings.has(wcell), "해적이 육지 쪽에서 낚시터를 공격한다 (%.1f → %.1f)" % [hp0, lf.hp.get(wcell, 0.0)])
+	fails += _check(not lf.buildings.has(wcell) or lf.hp[wcell] < hp0, "해적이 육지 쪽에서 낚시터를 공격한다 (%.1f → %.1f)" % [hp0, lf.hp.get(wcell, 0.0)])
 	print("본부 영역 점검 실패 %d건" % fails)
 	quit(fails)
 
