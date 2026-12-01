@@ -497,7 +497,7 @@ func found_city(c: Vector2i) -> void:
 	hqs[c] = Balance.HQ_HP
 	claim_start(c)
 	var marker: MeshInstance3D = MeshInstance3D.new()
-	variants[c] = 1 + randi() % Balance.HQ_MODEL_VARIANTS
+	variants[c] = true
 	add_child(marker)
 	_nodes[c] = [marker]
 	_tint(c)
@@ -544,7 +544,7 @@ func hq_status() -> String:
 
 ## 건물 위치 → 건물 종류 (본부는 hq에 따로 기록)
 var buildings: Dictionary = {}
-var variants: Dictionary = {} ## 모델 건물 위치 → 모델 바리에이션 번호(1부터) (기획서 7.2)
+var variants: Dictionary = {} ## 모델로 그리는 건물·도시 위치 → true. 없으면 상자 (기획서 7.2)
 var hp: Dictionary = {} ## 건물 위치 → 체력
 var levels: Dictionary = {} ## 건물 위치 → 레벨 (1~3)
 var _nodes: Dictionary = {} ## 건물·본부 위치 → 화면 노드들 (첫 번째가 본체)
@@ -694,15 +694,15 @@ func _label_text(c: Vector2i) -> String:
 	return name.left(1) + (str(levels[c]) if levels[c] > 1 else "")
 
 
-func build(id: int, c: Vector2i, level: int = 1, variant: int = 0) -> void:
+func build(id: int, c: Vector2i, level: int = 1) -> void:
 	buildings[c] = id
 	levels[c] = level
 	var data: Dictionary = Balance.BUILDINGS[id]
 	hp[c] = max_hp(c)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var base_y: float = _base_y(c)
-	if data.has("model"): # 블렌더 모델: 지을 때 바리에이션을 무작위로 고르고 레벨이 올라도 같은 번호를 쓴다 (기획서 7.2)
-		variants[c] = variant if variant > 0 else 1 + randi() % int(data["model_variants"])
+	if data.has("model"): # 블렌더 모델 (기획서 7.2)
+		variants[c] = true
 	else:
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = Vector3(0.72, 0.62, 0.72) if Balance.is_evolved(id) else Vector3(0.6, 0.5, 0.6) # 진화 건물은 더 크게 (기획서 5.2.1)
@@ -736,11 +736,14 @@ func _set_model(c: Vector2i) -> void:
 	if not hqs.has(c):
 		kind = Balance.BUILDINGS[buildings[c]]["model"]
 		level = mini(levels[c], Balance.MAX_LEVEL)
-	var path: String = Balance.model_path(kind, level, variants[c], Balance.damage_stage(hp_ratio(c)))
+	var path: String = Balance.model_path(kind, level, Balance.damage_stage(hp_ratio(c)))
+	var jp: String = ""
 	if is_building(c): # 새로 짓는 중이면 진행도에 맞는 공사 모델 (기획서 5.1.1)
-		var bp: String = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
-		if ResourceLoader.exists(bp):
-			path = bp
+		jp = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
+	elif jobs.has(c) and jobs[c]["kind"] == "upgrade": # 레벨업 중이면 올라갈 레벨의 강화 모델
+		jp = Balance.upgrade_model_path(kind, level + 1)
+	if jp != "" and ResourceLoader.exists(jp):
+		path = jp
 	var md: Dictionary = Toon.model(path)
 	var mi: MeshInstance3D = _nodes[c][0]
 	if mi.mesh == md["mesh"]:
@@ -1250,6 +1253,8 @@ func cancel_job(c: Vector2i) -> int:
 	_end_job(c)
 	if j["kind"] == "build":
 		_forget(c)
+	else:
+		_tint(c) # 강화 모델 → 원래 모델
 	return j["cost"]
 
 
