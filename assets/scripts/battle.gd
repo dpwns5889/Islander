@@ -81,6 +81,8 @@ func add_port(c: Vector2i) -> void:
 	b.home_port = c
 	b.home_sea = home
 	b.speed *= Balance.BOAT_SPEED_LV[field.levels[c] - 1]
+	if gs.has_relic("compass"): # 항해 나침반 (기획서 5.7)
+		b.speed *= Balance.RELIC_SPEED_MULT
 
 
 ## 웨이브 w가 온다: 적을 해적선에 태워 2초 안에 내보내고, 병영 정원을 채운다. 앞 웨이브가 남아 있어도 된다 (기획서 2장, 6장)
@@ -410,9 +412,31 @@ func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	var m: float = 1.2 if gs.has_tech("furnace") else 1.0
 	var jitter: Vector3 = Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2)) # 한곳에서 한꺼번에 나와도 겹치지 않게
 	var u: Unit = _add_unit(kind, field.cell_to_world(cell) + jitter, m)
+	if Balance.SOLDIER_KINDS.has(kind): # 유물: 병사 공격·체력, 아군 이동속도 (기획서 5.7)
+		u.atk *= Balance.RELIC_ATK_MULT if gs.has_relic("banner") else 1.0
+		u.hp *= Balance.RELIC_HP_MULT if gs.has_relic("amulet") else 1.0
+		u.speed *= Balance.RELIC_SPEED_MULT if gs.has_relic("compass") else 1.0
 	u.island = islands.get(cell, -1)
 	u.home = cell
 	return u
+
+
+## 유물을 얻은 순간 이미 있는 병사(보트에 탄 병사 포함)·보트에도 적용한다 (기획서 5.7)
+func apply_relic(id: String) -> void:
+	var mine: Array[Unit] = soldiers.duplicate()
+	for b in boats:
+		mine.append_array(b.cargo)
+	for u in mine:
+		match id:
+			"banner":
+				u.atk *= Balance.RELIC_ATK_MULT
+			"amulet":
+				u.hp *= Balance.RELIC_HP_MULT
+			"compass":
+				u.speed *= Balance.RELIC_SPEED_MULT
+	if id == "compass":
+		for b in boats:
+			b.speed *= Balance.RELIC_SPEED_MULT
 
 
 ## 보트 한 척에 탑승할 수 있는 병사 수: 항구 레벨로 정해진다
@@ -670,7 +694,7 @@ func _towers_turn(dt: float) -> void:
 	for c in field.buildings:
 		if Balance.is_tower(field.buildings[c]) and not field.is_building(c): # 새로 짓는 방어탑은 공격하지 않는다 (기획서 5.1.1)
 			var lv: int = field.levels[c]
-			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c), Balance.tower_range(field.buildings[c], lv), dt)
+			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c), Balance.tower_range(field.buildings[c], lv) + (Balance.RELIC_TOWER_RANGE if gs.has_relic("hawk_eye") else 0.0), dt)
 
 
 ## c 칸의 방어탑이 사거리 안 가장 가까운 해적을 쏜다

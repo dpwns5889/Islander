@@ -40,12 +40,12 @@ var npc_next_time: float = -1.0 ## 교역 NPC가 다음에 올 게임 시간, �
 var npc_leave_time: float = 0.0 ## 와 있는 NPC가 떠날 게임 시간
 var npc_present: bool = false ## 교역 NPC가 와 있는지 (기획서 5.6)
 var npc_node: MeshInstance3D = null
-var trade_offers: Array = []
 var trade_sold: Dictionary = {} ## 이번 방문에서 이미 한 거래 id → true
 var trade_button: Button
 var trade_panel: PanelContainer
 var trade_list: VBoxContainer
-var trade_buttons: Dictionary = {}
+var trade_buttons: Dictionary = {} ## "relic" → 유물 구매 버튼 (기획서 5.6)
+var relic_bar: HBoxContainer ## 자원바 아래 유물 줄 (기획서 5.7)
 var wave_panel: PanelContainer
 var wave_info: Label ## 다음 웨이브 적 예고
 var battle_speed_index: int = 0
@@ -88,6 +88,7 @@ var edge_pan: bool = true ## 화면 가장자리 카메라 이동. 테스트·�
 var _note: String = ""
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
+const RELIC_ROW: float = 44.0 ## 유물 줄 높이(칸 40 + 여백) (기획서 5.7)
 var map_seed: int = 0 ## 맵을 만든 시드 (저장하면 이 값으로 맵을 다시 만든다) (기획서 7.4)
 var saved_time: float = 0.0 ## 마지막으로 저장한(또는 불러온) 때의 게임 시간
 var pause_menu: PanelContainer = null ## Esc 일시정지 메뉴 (기획서 7.4)
@@ -131,6 +132,7 @@ func _build_world() -> void:
 	add_child(pixel)
 	field = Field.new()
 	field.territory_enabled = true
+	field.relics = GameState.relics # 같은 배열을 함께 본다 (기획서 5.7)
 	add_child(field)
 	cursor = MeshInstance3D.new()
 	var cm: BoxMesh = BoxMesh.new()
@@ -154,6 +156,11 @@ func _build_ui() -> void:
 	res_bar.visible = false
 	layer.add_child(res_bar)
 	res_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 0)
+	relic_bar = HBoxContainer.new() # 유물이 없어도 자리는 비워 둔다 (기획서 5.7)
+	relic_bar.add_theme_constant_override("separation", 4)
+	relic_bar.position = Vector2(10, 44)
+	relic_bar.custom_minimum_size = Vector2(0, 40)
+	layer.add_child(relic_bar)
 	wave_button = Button.new()
 	wave_button.pressed.connect(call_wave)
 	row.add_child(wave_button)
@@ -177,7 +184,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top)
 	layer.add_child(top_panel)
 	top_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 10)
-	top_panel.position.y = 44 # 고정바 아래
+	top_panel.position.y = 44 + RELIC_ROW # 고정바와 유물 줄 아래
 	# 이번 웨이브 예고는 우상단 별도 패널로 분리한다. 좁게 줄바꿈해 필드를 덜 가린다 (기획서 7.2)
 	wave_info = Label.new()
 	wave_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -188,7 +195,7 @@ func _build_ui() -> void:
 	layer.add_child(wave_panel)
 	wave_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
 	wave_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	wave_panel.position.y = 44
+	wave_panel.position.y = 44 + RELIC_ROW
 	# 하단: 건설 메뉴 = 카테고리 버튼. 누르면 그 위로 건물 목록이 펼쳐진다 (기획서 7.2)
 	var bar: HBoxContainer = HBoxContainer.new()
 	var drop_box: VBoxContainer = VBoxContainer.new()
@@ -365,7 +372,7 @@ func _build_ui() -> void:
 	# 가운데: 교역 NPC 거래 창. 닫아도 NPC가 있는 동안 버튼으로 다시 열 수 있다 (기획서 5.6)
 	var tbox: VBoxContainer = VBoxContainer.new()
 	var ttitle: Label = Label.new()
-	ttitle.text = "교역 NPC — 방문당 한 번씩 거래할 수 있습니다"
+	ttitle.text = "교역 NPC — 방문당 유물 하나를 살 수 있습니다"
 	tbox.add_child(ttitle)
 	trade_list = VBoxContainer.new()
 	tbox.add_child(trade_list)
@@ -451,22 +458,14 @@ func _npc_tick() -> void:
 func spawn_npc(post: Vector2i) -> void:
 	npc_present = true
 	trade_sold.clear()
-	var pool: Array = Balance.TRADES.duplicate()
-	for i in range(pool.size() - 1, 0, -1): # 섞기
-		var j: int = rng.randi() % (i + 1)
-		var tmp: Variant = pool[i]
-		pool[i] = pool[j]
-		pool[j] = tmp
-	trade_offers = pool.slice(0, mini(Balance.TRADE_OFFERS_LV[field.levels[post] - 1], pool.size()))
 	for ch in trade_list.get_children():
 		ch.queue_free()
 	trade_buttons.clear()
-	for offer: Dictionary in trade_offers:
-		var tb: Button = Button.new()
-		tb.custom_minimum_size.x = 360
-		tb.pressed.connect(do_trade.bind(offer["id"]))
-		trade_buttons[offer["id"]] = tb
-		trade_list.add_child(tb)
+	var tb: Button = Button.new() # 유물 구매 하나뿐 (기획서 5.6)
+	tb.custom_minimum_size.x = 360
+	tb.pressed.connect(do_trade.bind("relic"))
+	trade_buttons["relic"] = tb
+	trade_list.add_child(tb)
 	if npc_node != null:
 		npc_node.queue_free()
 	npc_node = MeshInstance3D.new()
@@ -495,29 +494,65 @@ func _toggle_trade() -> void:
 	_refresh_hud()
 
 
-func _trade_def(id: String) -> Dictionary:
-	for t: Dictionary in Balance.TRADES:
-		if t["id"] == id:
-			return t
-	return {}
-
-
 func _trade_ok(id: String) -> bool:
-	var t: Dictionary = _trade_def(id)
-	return npc_present and not trade_sold.has(id) and GameState.gold >= t["gold"] and GameState.food >= t["food"]
+	return id == "relic" and npc_present and not trade_sold.has(id) and GameState.gold >= Balance.RELIC_PRICE 		and GameState.relics.size() < Balance.RELICS.size()
 
 
-## NPC와 거래한다. 방문당 거래마다 한 번만 (기획서 5.6)
+## NPC에게 500골드로 유물 하나를 산다. 방문당 한 번 (기획서 5.6)
 func do_trade(id: String) -> bool:
 	if not _trade_ok(id) or not trade_buttons.has(id):
 		return false
-	var t: Dictionary = _trade_def(id)
-	GameState.spend(t["gold"], t["food"])
+	GameState.spend(Balance.RELIC_PRICE)
 	trade_sold[id] = true
-	if id == "gold_rp":
-		GameState.add_research(1)
+	gain_relic(GameState.random_new_relic(rng))
 	_refresh_hud()
 	return true
+
+
+## 유물을 얻는다: 이미 있는 병사·건물·보트에도 바로 적용한다 (기획서 5.7)
+func gain_relic(id: String) -> bool:
+	if id == "" or GameState.has_relic(id):
+		return false
+	GameState.relics.append(id)
+	if id == "wall_stone":
+		field.scale_hp(Balance.RELIC_BUILDING_HP_MULT)
+	if battle != null:
+		battle.apply_relic(id)
+	_note = "유물 획득: %s (%s)" % [Balance.RELICS[id]["name"], Balance.RELICS[id]["desc"]]
+	_refresh_relics()
+	GameState.changed.emit()
+	return true
+
+
+## 유물 줄: 얻은 순서대로 색 칸(아이콘이 없어 이름 첫 글자), 마우스를 올리면 이름·설명 (기획서 5.7)
+func _refresh_relics() -> void:
+	for ch in relic_bar.get_children():
+		ch.queue_free()
+	for id: String in GameState.relics:
+		var r: Dictionary = Balance.RELICS[id]
+		var icon: Control
+		var tex_path: String = "res://assets/ui/relics/%s.png" % id
+		if ResourceLoader.exists(tex_path):
+			var tr: TextureRect = TextureRect.new()
+			tr.texture = load(tex_path)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon = tr
+		else:
+			var cr: ColorRect = ColorRect.new()
+			cr.color = r["color"]
+			var l: Label = Label.new()
+			l.text = (r["name"] as String).left(1)
+			l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cr.add_child(l)
+			icon = cr
+		icon.custom_minimum_size = Vector2(40, 40)
+		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+		icon.tooltip_text = "%s
+%s" % [r["name"], r["desc"]]
+		relic_bar.add_child(icon)
 
 
 ## 판 시작: 안개를 덮고 맵 중심에 가까운 시작 섬에 개척자와 경비병 2명을 둔다. 시간은 처음부터 흐른다 (기획서 2장, 3장)
@@ -557,6 +592,7 @@ func _show_play_ui() -> void:
 	_build_minimap()
 	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, squad_panel, wave_panel, wave_button, pause_button, speed_button]:
 		p.visible = true
+	_refresh_relics()
 
 
 ## 저장한 판을 이어 한다: 일시정지 상태로 시작한다 (기획서 7.4)
@@ -1496,7 +1532,12 @@ func _refresh_hud() -> void:
 	trade_button.text = "교역 NPC 방문! (남은 %d초)" % ceili(maxf(npc_leave_time - game_time, 0.0))
 	for tid in trade_buttons:
 		var tbtn: Button = trade_buttons[tid]
-		tbtn.text = ("✓ 거래 완료 — " if trade_sold.has(tid) else "") + _trade_def(tid)["name"]
+		if GameState.relics.size() >= Balance.RELICS.size():
+			tbtn.text = "유물을 모두 모았습니다"
+		elif trade_sold.has(tid):
+			tbtn.text = "✓ 이번 방문에서 샀습니다"
+		else:
+			tbtn.text = "유물 구매 %d골드 · 무엇이 나올지 모릅니다" % Balance.RELIC_PRICE
 		tbtn.disabled = not _trade_ok(tid)
 	research_toggle.text = "연구 (연구포인트 %d)" % GameState.research_points
 	# 이번 웨이브의 적을 미리 알려 준다. 해적의 세기는 도시 수에 따라 바뀐다 (기획서 6장)
@@ -1616,7 +1657,10 @@ func _take_ruins() -> void:
 	for u in battle.soldiers:
 		if not field.take_ruin(field.world_to_cell(u.position)):
 			continue
-		if rng.randf() < Balance.RUIN_RP_CHANCE:
+		var roll: float = rng.randf() # 유물 10% · 연구포인트 30% · 골드 60% (기획서 3장)
+		if roll < Balance.RUIN_RELIC_CHANCE and gain_relic(GameState.random_new_relic(rng)):
+			_note = "유적지 발견! " + _note
+		elif roll >= Balance.RUIN_RELIC_CHANCE and roll < Balance.RUIN_RELIC_CHANCE + Balance.RUIN_RP_CHANCE:
 			GameState.add_research(1)
 			_note = "유적지 발견: 연구포인트 +1"
 		else:

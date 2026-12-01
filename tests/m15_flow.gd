@@ -42,7 +42,7 @@ func _initialize() -> void:
 	main.advance(Balance.TRADE_FIRST_DELAY + 0.1)
 	main._refresh_hud()
 	fails += _check(main.npc_present and main.trade_button.visible and main.npc_node != null, "2분 뒤 NPC 방문, 버튼 표시")
-	fails += _check(main.trade_offers.size() == 1, "교역소 레벨 1: 거래 1개")
+	fails += _check(main.trade_buttons.keys() == ["relic"], "거래는 유물 구매 하나")
 	fails += _check(is_equal_approx(main.npc_next_time - main.game_time, Balance.TRADE_INTERVAL - 0.1), "다음 방문은 6분 뒤")
 	# 3. 거래 창을 닫아도 버튼으로 다시 열 수 있다
 	main._toggle_trade()
@@ -51,27 +51,24 @@ func _initialize() -> void:
 	fails += _check(not main.trade_panel.visible and main.trade_button.visible and main.npc_present, "닫아도 버튼과 NPC는 남는다")
 	main._toggle_trade()
 	fails += _check(main.trade_panel.visible, "다시 열 수 있다")
-	# 4. 거래: 제안된 것마다 한 번씩만
-	for offer: Dictionary in main.trade_offers.duplicate():
-		var id: String = offer["id"]
-		gs.gold = 1000
-		gs.food = 100
-		var g0: int = gs.gold
-		var rp0: int = gs.research_points
-		fails += _check(main.do_trade(id), "거래 성공: " + id)
-		fails += _check(not main.do_trade(id), "같은 거래는 한 번뿐: " + id)
-		if id == "gold_rp":
-			fails += _check(gs.gold == g0 - 60 and gs.research_points == rp0 + 1, "골드 60 → 연구포인트 1")
+	# 4. 유물 구매: 500골드, 방문당 한 번 (기획서 5.6)
+	gs.gold = 499
+	main._refresh_hud()
+	fails += _check(main.trade_buttons["relic"].disabled and not main.do_trade("relic"), "골드가 모자라면 못 산다")
+	gs.gold = 1000
+	fails += _check(main.do_trade("relic") and gs.gold == 500 and gs.relics.size() == 1, "500골드로 유물 하나")
+	fails += _check(not main.do_trade("relic") and gs.relics.size() == 1, "방문당 한 번뿐")
 	# 5. 60초 머물고 떠난다
 	main.advance(Balance.TRADE_STAY)
 	main._refresh_hud()
 	fails += _check(not main.npc_present and not main.trade_button.visible and not main.trade_panel.visible and main.npc_node == null, "60초 뒤 NPC가 떠난다")
-	# 6. 교역소 레벨 2도 거래 1개, 6분 뒤 다시 방문
+	# 6. 6분 뒤 다시 방문하면 또 살 수 있다
 	gs.gold = 1000
 	main.select_building(post)
 	fails += _check(Instant.upgrade(main) and main.field.levels[post] == 2, "교역소 레벨 2")
 	main.advance(main.npc_next_time - main.game_time + 0.1)
-	fails += _check(main.npc_present and main.trade_offers.size() == 1, "6분 뒤 NPC 다시 방문, 거래 1개")
+	gs.gold = 1000
+	fails += _check(main.npc_present and main.do_trade("relic") and gs.relics.size() == 2 and gs.relics[0] != gs.relics[1], "6분 뒤 다시 방문, 다른 유물을 또 산다")
 	# 7. 교역소가 없으면 방문하지 않는다
 	main.field.damage(post, 9999.0)
 	fails += _check(main.field.trading_post() == Vector2i(-1, -1), "교역소 파괴")

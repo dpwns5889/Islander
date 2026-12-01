@@ -11,6 +11,7 @@ var research_progress: int = 0 ## 아직 연구포인트가 못 된 연구수치
 var research_gained: int = 0 ## 연구수치로 얻은 연구포인트 수 (다음 기준을 정한다) (기획서 5.4)
 var researched: Dictionary = {} ## 연구를 마친 항목 id → true (기획서 5.4)
 var run_seed: int = randi() ## 이 판의 적 구성을 정하는 값. 같은 웨이브는 예고와 전투에서 같은 구성이 나온다 (기획서 6장)
+var relics: Array[String] = [] ## 얻은 유물 id, 얻은 순서 (기획서 5.7)
 var load_on_start: bool = false ## 메인 메뉴의 이어하기: 다음 게임 화면이 저장한 판을 불러온다 (기획서 7.4)
 
 
@@ -22,6 +23,7 @@ func reset() -> void:
 	research_progress = 0
 	research_gained = 0
 	researched.clear()
+	relics.clear()
 	run_seed = randi()
 	changed.emit()
 
@@ -29,7 +31,7 @@ func reset() -> void:
 ## 판 저장용 (기획서 7.4)
 func to_dict() -> Dictionary:
 	return {"gold": gold, "food": food, "wave": wave, "rp": research_points, "rp_progress": research_progress,
-		"rp_gained": research_gained, "researched": researched.keys(), "run_seed": run_seed}
+		"rp_gained": research_gained, "researched": researched.keys(), "run_seed": run_seed, "relics": relics}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -43,6 +45,7 @@ func from_dict(d: Dictionary) -> void:
 	for id: String in d["researched"]:
 		researched[id] = true
 	run_seed = int(d["run_seed"])
+	relics.assign(d.get("relics", [])) # 유물이 없는 옛 저장은 유물 없음
 	changed.emit()
 
 
@@ -75,6 +78,19 @@ func lose_share(rate: float) -> void:
 func add_research(n: int) -> void:
 	research_points += n
 	changed.emit()
+
+
+func has_relic(id: String) -> bool:
+	return relics.has(id)
+
+
+## 아직 없는 유물 중 하나를 무작위로 고른다. 다 모았으면 "" (기획서 5.7)
+func random_new_relic(rng: RandomNumberGenerator) -> String:
+	var left: Array[String] = []
+	for id: String in Balance.RELICS:
+		if not relics.has(id):
+			left.append(id)
+	return "" if left.is_empty() else left[rng.randi() % left.size()]
 
 
 func has_tech(id: String) -> bool:

@@ -1,0 +1,84 @@
+extends SceneTree
+## M8 유물 점검: 10종 효과, 얻는 순간 이미 있는 것에도 적용, 중복 없음 (기획서 5.7)
+## godot --headless --script tests/m8_relic_check.gd
+
+
+func _initialize() -> void:
+	var fails: int = 0
+	var f: Field = preload("res://tests/small_field.gd").make()
+	root.add_child(f)
+	var p: Piece = Piece.new()
+	for y in 3:
+		for x in 16:
+			p.cells.append(Vector2i(x, y))
+			p.terrain.append(Piece.PLAINS)
+	p.hq_index = 16 + 1 # (1, 1)
+	f.place(p, Vector2i(0, 4))
+	var gs: Node = load("res://assets/scripts/game_state.gd").new()
+	f.relics = gs.relics
+	var b: Battle = Battle.new()
+	root.add_child(b)
+	b.setup(f, gs)
+	var house: Vector2i = Vector2i(5, 5)
+	f.build(Balance.HOUSE, house)
+	f.build(Balance.LIBRARY, Vector2i(6, 5))
+	f.build(Balance.FARM, Vector2i(8, 5), 3) # 식량 12
+	var hp0: float = f.max_hp(house)
+	var hq0: float = f.hq_max(f.hq)
+	f.damage(house, hp0 * 0.5)
+	var inc0: Vector2i = f.income()
+	var rp0: int = f.research_income()
+	var cost0: int = f.repair_cost(house)
+	var guard: Unit = b.soldiers[0]
+	var atk0: float = guard.atk
+	var ghp0: float = guard.hp
+	var spd0: float = guard.speed
+	# 중복 없음, 다 모으면 ""
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	var seen: Dictionary = {}
+	var tmp: Node = load("res://assets/scripts/game_state.gd").new()
+	for _i in Balance.RELICS.size():
+		var id: String = tmp.random_new_relic(rng)
+		seen[id] = true
+		tmp.relics.append(id)
+	fails += _check(seen.size() == Balance.RELICS.size() and tmp.random_new_relic(rng) == "", "10번 뽑으면 10종이 다 나오고 그 뒤엔 없다")
+	# 모든 유물을 얻는다 (main.gain_relic과 같은 순서: 목록에 넣고 → 성벽 체력 → 병사 적용)
+	for id: String in Balance.RELICS:
+		gs.relics.append(id)
+		if id == "wall_stone":
+			f.scale_hp(Balance.RELIC_BUILDING_HP_MULT)
+		b.apply_relic(id)
+	var inc1: Vector2i = f.income()
+	var raw_gold: float = Balance.HOUSE_GOLD_LV[0] * Balance.DMG_PERF[1] + Balance.HQ_BASE_GOLD # 반쯤 부서진 집(성능 75%) + 도시 기본 골드, 내림 전
+	fails += _check(inc0.x == floori(raw_gold) and inc1.x == floori(raw_gold * 1.1) and inc0.y == 12 and inc1.y == 13, "금화 주머니·풍요의 뿔: 골드·식량 ×1.1 (%s → %s)" % [inc0, inc1])
+	fails += _check(f.research_income() == rp0 + 1, "고대 두루마리: 연구수치 +1")
+	fails += _check(is_equal_approx(f.max_hp(house), hp0 * 1.15) and is_equal_approx(f.hp_ratio(house), 0.5) and is_equal_approx(f.hq_max(f.hq), hq0 * 1.15), "성벽의 돌: 최대 체력 +15%, 체력 비율 유지")
+	fails += _check(f.repair_cost(house) == Balance.repair_price(Balance.invested(Balance.HOUSE, 1) * Balance.REPAIR_RATE * 0.7, 0.5) and f.repair_cost(house) < cost0, "수리공의 도구: 수리비 ×0.7 (%d → %d)" % [cost0, f.repair_cost(house)])
+	f.start_job(Vector2i(7, 5), "build", 0)
+	fails += _check(is_equal_approx(f.jobs[Vector2i(7, 5)]["left"], Balance.BUILD_TIME * 0.8), "장인의 망치: 새 공사 8초")
+	fails += _check(is_equal_approx(guard.atk, atk0 * 1.1) and is_equal_approx(guard.hp, ghp0 * 1.1) and is_equal_approx(guard.speed, spd0 * 1.1), "깃발·부적·나침반: 이미 있는 병사에 바로")
+	var fresh: Unit = b._spawn_unit(Balance.U_GUARD, Vector2i(3, 5))
+	fails += _check(is_equal_approx(fresh.atk, Balance.UNITS[Balance.U_GUARD]["atk"] * 1.1) and is_equal_approx(fresh.speed, Balance.UNITS[Balance.U_GUARD]["speed"] * 1.1), "새 병사도 +10%")
+	# 매의 눈: 레벨 1 사거리 3 + 0.5 = 3.5칸. 3.3칸 떨어진 해적을 쏜다
+	var tower: Vector2i = Vector2i(10, 5)
+	f.build(Balance.TOWER, tower)
+	var e: Unit = b._add_unit(Balance.U_PIRATE, f.cell_to_world(tower) + Vector3(3.3, 0, 0), 1.0)
+	e.speed = 0.0
+	var ehp: float = e.hp
+	b._towers_turn(0.1)
+	fails += _check(e.hp < ehp, "매의 눈: 사거리 3.5칸 안 해적을 쏜다")
+	gs.relics.erase("hawk_eye")
+	e.hp = ehp
+	b._tower_cd.clear()
+	b._towers_turn(0.1)
+	fails += _check(is_equal_approx(e.hp, ehp), "매의 눈이 없으면 3.3칸은 사거리 밖")
+	print("M8 유물 점검 실패 %d건" % fails)
+	quit(fails)
+
+
+func _check(ok: bool, msg: String) -> int:
+	if not ok:
+		print("실패: ", msg)
+		return 1
+	return 0

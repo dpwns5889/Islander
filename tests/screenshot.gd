@@ -2,7 +2,7 @@ extends SceneTree
 const Instant = preload("res://tests/instant.gd") ## 건설·강화 공사를 바로 끝낸다
 ## 화면 캡처: godot --script tests/screenshot.gd -- <png 경로> [대기 초] [모드]
 ## 모드 start: 개척자·경비병으로 막 시작한 화면(첫 도시 전), menu: 건설 메뉴 목록, npc: 교역 NPC 거래 창, defense: 방어탑과 12웨이브 전투,
-## prep: 준비 단계(건물·패널), 뒤에 research를 더 붙이면 연구 패널도 연다. pause: Esc 일시정지 메뉴, settings: 일시정지 메뉴의 설정 창, title: 메인 메뉴(설정 창은 뒤에 settings).
+## prep: 준비 단계(건물·패널), 뒤에 research를 더 붙이면 연구 패널도 연다. pause: Esc 일시정지 메뉴, settings: 일시정지 메뉴의 설정 창, title: 메인 메뉴(설정 창은 뒤에 settings), relics: 유물 줄과 거래 창.
 ## city: 도시 2개·개척자 선택·개척자 생산, build: 공사 모델 1·2·3단계 건물과 레벨업 중인 집(일시정지).
 ## 모드가 없으면 첫 도시를 세우고 전투를 캡처한다
 
@@ -91,6 +91,14 @@ func _initialize() -> void:
 		if args.size() > 3 and args[3] == "research":
 			main._toggle_research()
 			main.select_tech("astronomy")
+	elif mode == "relics": # 유물 3개와 교역 NPC 거래 창 (기획서 5.6, 5.7)
+		for id: String in ["gold_pouch", "banner", "compass"]:
+			main.gain_relic(id)
+		gs.researched["commerce"] = true
+		_build(main, [Balance.TRADING_POST])
+		if f.trading_post().x >= 0:
+			main.spawn_npc(f.trading_post())
+			main._toggle_trade()
 	elif mode == "pause" or mode == "settings": # Esc 일시정지 메뉴와 설정 창 (기획서 7.4)
 		_build(main, [Balance.HOUSE])
 		main.open_pause_menu()

@@ -136,7 +136,8 @@ const CITY_MIN_DIST: int = 4 ## 다른 도시와 떨어져야 하는 거리(가�
 const VISION_RANGE: float = 4.0 ## 유닛(분대·개척자) 주변 이 거리(칸) 안을 밝힌다
 const RUIN_COUNT: int = 12 ## 유적지 수 (평원·사막 모래 칸)
 const RUIN_GOLD: Vector2i = Vector2i(60, 100) ## 유적지 골드 보상 범위
-const RUIN_RP_CHANCE: float = 0.3 ## 골드 대신 연구포인트 +1을 줄 확률
+const RUIN_RELIC_CHANCE: float = 0.1 ## 유적지에서 유물을 얻을 확률 (다 모았으면 골드) (기획서 3장, 5.7)
+const RUIN_RP_CHANCE: float = 0.3 ## 연구포인트 +1을 줄 확률 (나머지 60%는 골드)
 const FOG_COLOR: Color = Color(0.2, 0.22, 0.28) ## 밝히지 않은 칸
 const MINIMAP_SIZE: float = 200.0 ## 미니맵 한 변(논리 픽셀)
 const SQUAD_DOUBLE_TAP: float = 0.4 ## 숫자키를 이 시간(초) 안에 두 번 누르면 카메라가 분대로 간다
@@ -243,10 +244,30 @@ const FISH_MAX: int = 9
 const TRADE_FIRST_DELAY: float = 120.0 ## 교역소를 지은 뒤 거래 NPC가 처음 오기까지(초) (기획서 5.6)
 const TRADE_INTERVAL: float = 360.0 ## 그 뒤 방문 간격(초)
 const TRADE_STAY: float = 60.0 ## 한 번 오면 머무는 시간(초)
-const TRADE_OFFERS_LV: Array[int] = [1, 1, 1] ## 교역소 레벨별 거래 수 (거래 풀이 1종, M8 유물 교역에서 바뀐다) (기획서 5.6)
-const TRADES: Array = [
-	{"id": "gold_rp", "name": "골드 60 → 연구포인트 1", "gold": 60, "food": 0},
-]
+const RELIC_PRICE: int = 500 ## 교역 NPC에게 유물 하나를 사는 골드 (방문당 1개) (기획서 5.6)
+## 유물: 판 끝까지 유지되는 보너스. 이름은 임시, color는 아이콘이 없을 때의 칸 색 (기획서 5.7)
+const RELICS: Dictionary = {
+	"gold_pouch": {"name": "금화 주머니", "desc": "생산 골드 +10%", "color": Color(0.85, 0.7, 0.2)},
+	"horn": {"name": "풍요의 뿔", "desc": "생산 식량 +10%", "color": Color(0.45, 0.7, 0.25)},
+	"scroll": {"name": "고대 두루마리", "desc": "생산 틱마다 연구수치 +1", "color": Color(0.55, 0.4, 0.75)},
+	"banner": {"name": "전사의 깃발", "desc": "모든 병사 공격 +10%", "color": Color(0.8, 0.25, 0.2)},
+	"amulet": {"name": "수호의 부적", "desc": "모든 병사 체력 +10%", "color": Color(0.25, 0.5, 0.85)},
+	"hawk_eye": {"name": "매의 눈", "desc": "방어탑·요새 사거리 +0.5칸", "color": Color(0.6, 0.55, 0.45)},
+	"wall_stone": {"name": "성벽의 돌", "desc": "건물·도시 최대 체력 +15%", "color": Color(0.5, 0.5, 0.55)},
+	"hammer": {"name": "장인의 망치", "desc": "건설·레벨업·진화 시간 -20%", "color": Color(0.7, 0.45, 0.25)},
+	"tools_kit": {"name": "수리공의 도구", "desc": "수리비 -30%", "color": Color(0.35, 0.6, 0.55)},
+	"compass": {"name": "항해 나침반", "desc": "아군 이동속도 +10%", "color": Color(0.2, 0.65, 0.8)},
+}
+const RELIC_GOLD_MULT: float = 1.1
+const RELIC_FOOD_MULT: float = 1.1
+const RELIC_RESEARCH: int = 1
+const RELIC_ATK_MULT: float = 1.1
+const RELIC_HP_MULT: float = 1.1
+const RELIC_TOWER_RANGE: float = 0.5
+const RELIC_BUILDING_HP_MULT: float = 1.15
+const RELIC_BUILD_TIME_MULT: float = 0.8
+const RELIC_REPAIR_MULT: float = 0.7
+const RELIC_SPEED_MULT: float = 1.1
 const MARKET_HOUSE_BONUS_LV: Array[float] = [0.25, 0.4, 0.6] ## 시장과 4방향으로 붙은 집의 정산 골드 보너스 (기획서 5.1)
 const LIBRARY_RESEARCH_LV: Array[int] = [3, 4, 5] ## 웨이브 정산 때 얻는 연구수치 (기획서 5.4)
 const LAB_RESEARCH_LV: Array[int] = [6, 7, 9] ## 대학 (천문학 보너스 +1을 더하면 7/8/10, 대학은 천문학이 있어야 지을 수 있다) (기획서 5.2.1)
@@ -423,7 +444,7 @@ static func effect_text(id: int, level: int, techs: Dictionary = {}) -> String:
 	if id == FISHERY or id == FISH_VILLAGE:
 		return "물 위에 설치 · 식량 +%d~%d (이어진 물가가 넓을수록)" % [fishing_food(0, level, id), fishing_food(FISH_CAP, level, id)]
 	if id == TRADING_POST:
-		return "%d분마다 거래 NPC 방문 · 거래 %d개 · 1개만" % [roundi(TRADE_INTERVAL / 60.0), TRADE_OFFERS_LV[i]]
+		return "%d분마다 거래 NPC 방문 · 유물 %d골드 · 1개만" % [roundi(TRADE_INTERVAL / 60.0), RELIC_PRICE]
 	if is_tower(id):
 		return "해적 자동 공격 %d · 사거리 %s칸" % [roundi(tower_atk(id, level)), str(tower_range(id, level))]
 	return ""
