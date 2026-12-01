@@ -10,11 +10,13 @@ const DIRS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vecto
 
 var bounds: Rect2i = Rect2i(0, 0, W, H) ## 맵 전체
 var cells: Dictionary = {} ## 땅 칸 → 지형. 없는 칸은 바다
+var river_h: Dictionary = {} ## 강 칸 → 가로로 흐르면 true (물띠 방향) (기획서 3장)
+var desert: Dictionary = {} ## 사막 지대 칸 (유적지 후보) (기획서 3장)
 var _land_nodes: Array[Node] = [] ## 지형 종류별 땅 블록 묶음(MultiMesh)
 var hqs: Dictionary = {} ## 살아 있는 본부 위치 → 체력 (여러 개일 수 있다) (기획서 5.5)
 var territory_of: Dictionary = {} ## 본부 위치 → 그 본부 영역 칸 집합 (기획서 5.3)
 var territory: Dictionary = {} ## 모든 본부 영역의 합집합 (겹치면 하나로 이어진다)
-var halted: Dictionary = {} ## 개척자를 생산 중인 도시 칸: 그 영역의 건물·평원은 생산하지 않는다. Battle.settler_jobs를 그대로 가리킨다 (기획서 4장)
+var halted: Dictionary = {} ## 개척자를 생산 중인 도시 칸: 그 영역의 건물은 생산하지 않는다. Battle.settler_jobs를 그대로 가리킨다 (기획서 4장)
 var territory_enabled: bool = false ## true면 건설·생산이 본부 영역 안으로 제한된다. 게임(main.gd)이 켠다 (기획서 5.3)
 var _terr_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _terr_nodes: Array[Node] = []
@@ -49,9 +51,14 @@ var _frame_nodes: Array[Node] = []
 var _mats: Dictionary = {}
 
 
+const SEA_COLOR: Color = Color(0.2, 0.48, 0.82)
+const COAST_COLOR: Color = Color(0.42, 0.68, 0.98) ## 해안·강 물띠: 바다보다 연한 색 (기획서 3장)
+
+
+## 지형 색. 강은 미니맵에서 물(해안색)로 칠한다
 static func color_of(t: int) -> Color:
-	if t == Piece.SEA:
-		return Color(0.42, 0.68, 0.98)
+	if t == Piece.SEA or t == Piece.RIVER:
+		return COAST_COLOR
 	if t == Piece.FOREST:
 		return Color(0.15, 0.45, 0.2)
 	if t == Piece.MOUNTAIN:
@@ -72,7 +79,7 @@ func _build_frame() -> void:
 	for n in _frame_nodes:
 		n.queue_free()
 	_frame_nodes.clear()
-	_add_plane(bounds, 0.01, Color(0.2, 0.48, 0.82))
+	_add_plane(bounds, 0.01, SEA_COLOR)
 	var o: Vector3 = cell_to_world(bounds.position) - Vector3(0.5, 0.0, 0.5) # 필드 왼쪽 위 모서리
 	var grid_mesh: PlaneMesh = PlaneMesh.new()
 	grid_mesh.size = Vector2(bounds.size)
@@ -362,7 +369,17 @@ func speed_mult_at(pos: Vector3, crossing: bool = false) -> float:
 	var c: Vector2i = world_to_cell(pos)
 	if crossing and terrain_at(c) == SEA:
 		return Balance.SEA_CROSS_SPEED
-	return Balance.FOREST_SPEED if cells.get(c, -1) == Piece.FOREST else 1.0
+	match cells.get(c, -1):
+		Piece.FOREST:
+			return Balance.FOREST_SPEED
+		Piece.RIVER:
+			return Balance.RIVER_SPEED
+	return 1.0
+
+
+## 해안: 땅(강 포함)과 4방향으로 닿은 물 칸 (기획서 3장)
+func is_coast(c: Vector2i) -> bool:
+	return not cells.has(c) and _next_to_land(c)
 
 
 ## 판마다 시드로 군도를 만든다: 노이즈 상위 칸을 땅으로 삼고, 작은 섬은 지우고, 해안은 모래, 안쪽에 숲·산을 섞는다.
@@ -401,14 +418,72 @@ func _generate_once(seed_v: int) -> void:
 		rough[c] = fv[c]
 	for c in _top_share(rough, Balance.MAP_FOREST_RATIO * inland / maxf(rough.size(), 1.0)):
 		cells[c] = Piece.FOREST
+	# 사막 지대: 해안이 아닌 땅 중 사막 노이즈 상위 칸의 평원·숲은 모래 (산은 그대로)
+	desert.clear()
+	var dv: Dictionary = _noise_values(seed_v * 53 + 11, inner, false, Balance.MAP_DESERT_FREQ)
+	var inner_land: Dictionary = {}
+	for c: Vector2i in cells:
+		if cells[c] != Piece.SAND:
+			inner_land[c] = dv[c]
+	for c in _top_share(inner_land, Balance.MAP_DESERT_RATE):
+		desert[c] = true
+		if cells[c] != Piece.MOUNTAIN:
+			cells[c] = Piece.SAND
+	_make_rivers(seed_v)
 	_ver += 1
 
 
+## 산 칸에서 4방향 직선으로 물까지 흐르는 강을 MAP_RIVER_COUNT개 만든다. 산·다른 강을 지나거나 붙는 방향은 버린다 (기획서 3장)
+func _make_rivers(seed_v: int) -> void:
+	river_h.clear()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_v * 97 + 3
+	var mountains: Array[Vector2i] = []
+	for c: Vector2i in cells:
+		if cells[c] == Piece.MOUNTAIN:
+			mountains.append(c)
+	if mountains.is_empty():
+		return
+	var made: int = 0
+	for _t in Balance.MAP_RIVER_TRIES:
+		if made >= Balance.MAP_RIVER_COUNT:
+			break
+		var m: Vector2i = mountains[rng.randi() % mountains.size()]
+		var paths: Array = []
+		for d in DIRS:
+			var path: Array = _river_path(m, d)
+			if not path.is_empty():
+				paths.append(path)
+		if paths.is_empty():
+			continue
+		var chosen: Array = paths[rng.randi() % paths.size()]
+		var horizontal: bool = (chosen[0] as Vector2i).y == m.y
+		for c: Vector2i in chosen:
+			cells[c] = Piece.RIVER
+			river_h[c] = horizontal
+		made += 1
+
+
+## m에서 d로 곧게 가다 처음 만나는 물 직전까지의 칸들. 길이가 MIN~MAX가 아니거나 산·강을 지나거나 강에 붙으면 빈 배열
+func _river_path(m: Vector2i, d: Vector2i) -> Array:
+	var path: Array[Vector2i] = []
+	var side: Vector2i = Vector2i(d.y, d.x)
+	var c: Vector2i = m + d
+	while cells.has(c):
+		if cells[c] == Piece.MOUNTAIN or cells[c] == Piece.RIVER or path.size() >= Balance.MAP_RIVER_MAX:
+			return []
+		if cells.get(c + side, -1) == Piece.RIVER or cells.get(c - side, -1) == Piece.RIVER or cells.get(c + d, -1) == Piece.RIVER:
+			return []
+		path.append(c)
+		c += d
+	return path if path.size() >= Balance.MAP_RIVER_MIN else []
+
+
 ## rect 안 칸마다 노이즈 값. falloff면 가장자리로 갈수록 낮춰 땅이 맵 끝에 붙지 않게 한다
-func _noise_values(seed_v: int, rect: Rect2i, falloff: bool) -> Dictionary:
+func _noise_values(seed_v: int, rect: Rect2i, falloff: bool, freq: float = Balance.MAP_NOISE_FREQ) -> Dictionary:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = seed_v
-	noise.frequency = Balance.MAP_NOISE_FREQ
+	noise.frequency = freq
 	var out: Dictionary = {}
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
@@ -494,7 +569,7 @@ func found_block(c: Vector2i) -> String:
 
 ## c에 도시를 세운다: 영역을 받고 성 모델을 놓는다 (기획서 2장, 5.3)
 func found_city(c: Vector2i) -> void:
-	hqs[c] = Balance.HQ_HP
+	hqs[c] = hq_max(c)
 	claim_start(c)
 	var marker: MeshInstance3D = MeshInstance3D.new()
 	variants[c] = true
@@ -517,18 +592,43 @@ func _draw_land() -> void:
 	var top: PlaneMesh = PlaneMesh.new()
 	top.size = Vector2(1.0, 1.0)
 	for kind in by_kind:
+		var col: Color = color_of(Piece.PLAINS if kind == Piece.RIVER else kind) # 강은 평원 블록 위에 물띠 (기획서 3장)
 		for part: Array in [[block_mesh, BLOCK_H / 2.0], [top, BLOCK_H + 0.002]]:
-			var mm: MultiMesh = MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = part[0]
-			mm.instance_count = by_kind[kind].size()
-			for i in mm.instance_count:
-				mm.set_instance_transform(i, Transform3D(Basis(), cell_to_world(by_kind[kind][i]) + Vector3(0, part[1], 0)))
-			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.material_override = _mat(color_of(kind), false)
-			add_child(mmi)
-			_land_nodes.append(mmi)
+			_add_multi(part[0], by_kind[kind], part[1], col)
+	# 강 물띠: 흐르는 방향으로 폭 0.5칸, 해안색
+	var strip: PlaneMesh = PlaneMesh.new()
+	strip.size = Vector2(1.0, 0.5)
+	var strips: Array = []
+	for c: Vector2i in river_h:
+		strips.append([c, Basis() if river_h[c] else Basis(Vector3.UP, PI / 2.0)])
+	_add_multi(strip, strips, BLOCK_H + 0.004, COAST_COLOR)
+	# 해안: 땅과 닿은 물을 바다 바닥(0.01)과 격자선(0.02) 사이에 연한 판으로 덮는다
+	var coast: Array = []
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			if is_coast(Vector2i(x, y)):
+				coast.append(Vector2i(x, y))
+	_add_multi(top, coast, 0.015, COAST_COLOR)
+
+
+## 칸마다 같은 메시를 한 MultiMesh로 그린다. 항목은 칸이거나 [칸, 회전]
+func _add_multi(mesh: Mesh, items: Array, y: float, col: Color) -> void:
+	if items.is_empty():
+		return
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = items.size()
+	for i in mm.instance_count:
+		var it: Variant = items[i]
+		var c: Vector2i = it if it is Vector2i else it[0]
+		var b: Basis = Basis() if it is Vector2i else it[1]
+		mm.set_instance_transform(i, Transform3D(b, cell_to_world(c) + Vector3(0, y, 0)))
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _mat(col, false)
+	add_child(mmi)
+	_land_nodes.append(mmi)
 
 
 ## "본부 2/3 · 체력 300·120 · 영구 손실 1" (기획서 5.5)
@@ -574,9 +674,9 @@ func can_build(id: int, c: Vector2i) -> bool:
 		return not data.get("open_sea", false) or is_open_sea(c)
 	if not cells.has(c) or hqs.has(c) or buildings.has(c) or ruins.has(c): # 유적지 칸에는 짓지 못한다 (기획서 3장)
 		return false
-	if cells[c] == Piece.SAND and not data["sand"]:
+	if cells[c] == Piece.RIVER: # 강에는 짓지 못한다 (기획서 3장)
 		return false
-	if cells[c] == Piece.FOREST and not Balance.FOREST_BUILDINGS.has(id):
+	if cells[c] == Piece.SAND and not data["sand"]: # 모래에는 밭을 짓지 못한다
 		return false
 	if cells[c] == Piece.MOUNTAIN and not Balance.MOUNTAIN_BUILDINGS.has(id):
 		return false
@@ -662,8 +762,18 @@ func trading_post() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## 모래 위 건물은 최종 최대 체력의 절반 (기획서 3장)
 func max_hp(c: Vector2i) -> float:
-	return float(Balance.BUILDINGS[buildings[c]]["hp"]) * Balance.HP_MULT[levels[c] - 1]
+	return float(Balance.BUILDINGS[buildings[c]]["hp"]) * Balance.HP_MULT[levels[c] - 1] * _sand_rate(c)
+
+
+## 도시 최대 체력: 모래 위는 절반 (기획서 3장)
+func hq_max(c: Vector2i) -> float:
+	return Balance.HQ_HP * _sand_rate(c)
+
+
+func _sand_rate(c: Vector2i) -> float:
+	return Balance.SAND_HP_RATE if cells.get(c, -1) == Piece.SAND else 1.0
 
 
 func can_upgrade(c: Vector2i) -> bool:
@@ -739,7 +849,7 @@ func _set_model(c: Vector2i) -> void:
 	var path: String = Balance.model_path(kind, level, Balance.damage_stage(hp_ratio(c)))
 	var jp: String = ""
 	if is_building(c): # 새로 짓는 중이면 진행도에 맞는 공사 모델 (기획서 5.1.1)
-		jp = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
+		jp = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / jobs[c]["total"])
 	elif jobs.has(c) and jobs[c]["kind"] == "upgrade": # 레벨업 중이면 올라갈 레벨의 강화 모델
 		jp = Balance.upgrade_model_path(kind, level + 1)
 	if jp != "" and ResourceLoader.exists(jp):
@@ -766,7 +876,7 @@ func _tint(c: Vector2i) -> void:
 ## 남은 체력 비율(0~1). 건물·본부가 없으면 1
 func hp_ratio(c: Vector2i) -> float:
 	if hqs.has(c):
-		return hqs[c] / Balance.HQ_HP
+		return hqs[c] / hq_max(c)
 	return hp[c] / max_hp(c) if hp.has(c) else 1.0
 
 
@@ -796,7 +906,7 @@ func total_repair_cost() -> int:
 ## c의 건물·본부 체력을 가득 채운다. 골드는 부르는 쪽이 낸다
 func repair(c: Vector2i) -> void:
 	if hqs.has(c):
-		hqs[c] = Balance.HQ_HP
+		hqs[c] = hq_max(c)
 	elif buildings.has(c):
 		hp[c] = max_hp(c)
 	else:
@@ -844,7 +954,7 @@ func damage(c: Vector2i, amount: float) -> bool:
 ## c의 건물·도시 체력을 최대치의 frac만큼 채운다. 가득 차면 true (수리는 5초에 걸쳐 찬다) (기획서 5.2.2)
 func heal(c: Vector2i, frac: float) -> bool:
 	if hqs.has(c):
-		hqs[c] = minf(Balance.HQ_HP, hqs[c] + Balance.HQ_HP * frac)
+		hqs[c] = minf(hq_max(c), hqs[c] + hq_max(c) * frac)
 	elif buildings.has(c):
 		hp[c] = minf(max_hp(c), hp[c] + max_hp(c) * frac)
 	else:
@@ -1029,7 +1139,7 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		if not _counts(c, owner): # 영역 밖 건물은 생산하지 않는다 (기획서 5.3)
 			continue
 		if buildings[c] == Balance.HOUSE or buildings[c] == Balance.MANSION:
-			gold += Balance.house_gold(levels[c], cells[c] == Piece.SAND, buildings[c]) * (house_mult + _market_bonus(c)) * performance(c)
+			gold += Balance.house_gold(levels[c], buildings[c]) * (house_mult + _market_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.MINE:
 			gold += Balance.MINE_GOLD_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.SMELTER:
@@ -1040,12 +1150,6 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * farm_mult * performance(c)
 		elif buildings[c] == Balance.FISHERY or buildings[c] == Balance.FISH_VILLAGE:
 			food += fishing_food(c)
-	var per_plain: float = Balance.FOOD_PER_PLAINS * (1.5 if techs.has("waterwheel") else 1.0)
-	var plains: int = 0
-	for c in cells:
-		if cells[c] == Piece.PLAINS and _counts(c, owner):
-			plains += 1
-	food += plains * per_plain
 	gold += Balance.HQ_BASE_GOLD * (hqs.size() if owner.x == -999 else 1) # 살아 있는 본부마다 기본 골드 (기획서 5.1)
 	if techs.has("toolmaking"):
 		food += Balance.TOOLMAKING_FOOD
@@ -1148,11 +1252,11 @@ func _process(_delta: float) -> void:
 var ruins: Dictionary = {} ## 유적지 칸 → 표시 노드
 
 
-## 평원 칸 RUIN_COUNT곳에 유적지를 둔다. avoid 칸(첫 도시 영역)은 뺀다
+## 평원·사막 모래 칸 RUIN_COUNT곳에 유적지를 둔다. avoid 칸(첫 도시 영역)은 뺀다
 func place_ruins(rng: RandomNumberGenerator, avoid: Dictionary) -> void:
 	var cands: Array[Vector2i] = []
 	for c in cells:
-		if cells[c] == Piece.PLAINS and not avoid.has(c) and not hqs.has(c) and not buildings.has(c):
+		if (cells[c] == Piece.PLAINS or (cells[c] == Piece.SAND and desert.has(c))) and not avoid.has(c) and not hqs.has(c) and not buildings.has(c):
 			cands.append(c)
 	for i in mini(Balance.RUIN_COUNT, cands.size()):
 		var j: int = rng.randi_range(i, cands.size() - 1)
@@ -1206,7 +1310,8 @@ func start_job(c: Vector2i, kind: String, cost: int, to: int = 0) -> void:
 	label.layers = PixelView.LABEL_LAYER
 	label.position = cell_to_world(c) + Vector3(0.0, BLOCK_H + 1.2, 0.0)
 	add_child(label)
-	jobs[c] = {"kind": kind, "left": Balance.BUILD_TIME, "cost": cost, "to": to, "label": label}
+	var t: float = Balance.BUILD_TIME * (Balance.FOREST_BUILD_RATE if cells.get(c, -1) == Piece.FOREST else 1.0) # 숲은 공사가 느리다 (기획서 3장)
+	jobs[c] = {"kind": kind, "left": t, "total": t, "cost": cost, "to": to, "label": label}
 	_job_label(c)
 	if buildings.has(c):
 		_tint(c) # 새로 지으면 공사 모델로 바꾼다

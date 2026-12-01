@@ -10,10 +10,16 @@ func _initialize() -> void:
 	_hq(f, Vector2i(3, 3))
 	_hq(f, Vector2i(11, 3))
 	fails += _check(f.hq_level[Vector2i(3, 3)] == 1 and f.hq_level[Vector2i(11, 3)] == 1, "두 본부 모두 레벨 1에서 시작")
-	fails += _check(f.income({}, Vector2i(3, 3)).y == 9 and f.income({}, Vector2i(11, 3)).y == 9, "본부별 식량은 자기 3x3 평원 9칸")
-	f.hq_food[Vector2i(3, 3)] = 4
-	var ups: Dictionary = f.settle_levels({}) # 정산: 각자 +9
-	fails += _check(f.hq_level[Vector2i(3, 3)] == 3 and f.hq_level[Vector2i(11, 3)] == 2, "본부별로 따로 오른다 (13→레벨3, 9→레벨2)")
+	# 평원 칸 식량은 없으므로 밭으로 식량을 낸다: (3,3) 영역 밭 레벨 3 = 12, (11,3) 영역 밭 레벨 2 = 8 (기획서 3장)
+	f.build(Balance.FARM, Vector2i(4, 3))
+	f.upgrade(Vector2i(4, 3))
+	f.upgrade(Vector2i(4, 3))
+	f.build(Balance.FARM, Vector2i(12, 3))
+	f.upgrade(Vector2i(12, 3))
+	fails += _check(f.income({}, Vector2i(3, 3)).y == 12 and f.income({}, Vector2i(11, 3)).y == 8, "본부별 식량은 자기 영역 밭만 (12, 8)")
+	f.hq_food[Vector2i(3, 3)] = 1
+	var ups: Dictionary = f.settle_levels({})
+	fails += _check(f.hq_level[Vector2i(3, 3)] == 3 and f.hq_level[Vector2i(11, 3)] == 2, "본부별로 따로 오른다 (13→레벨3, 8→레벨2)")
 	fails += _check(f.territory_of[Vector2i(3, 3)].size() == 11 and f.territory_of[Vector2i(11, 3)].size() == 10, "오른 레벨만큼 영역 +1칸씩")
 	fails += _check(ups.size() == 2, "정산이 오른 본부를 돌려 준다")
 	# 2. 영역은 겹치지 않는다: 먼저 차지한 쪽이 갖는다

@@ -27,13 +27,13 @@ const EVOLVE_COST_RATE: float = 0.7 ## 기존 레벨 3 건물을 진화시키는
 const BUILDINGS: Dictionary = {
 	HOUSE: {"name": "집", "cost": 20, "hp": 50, "sand": true, "sea": false, "evolves_to": MANSION, "model": "house", "color": Color(0.6, 0.4, 0.2)},
 	PORT: {"name": "항구", "cost": 50, "hp": 80, "sand": true, "sea": true, "color": Color(0.15, 0.25, 0.6)},
-	BARRACKS: {"name": "병영", "cost": 30, "hp": 100, "sand": false, "sea": false, "model": "barracks", "color": Color(0.45, 0.45, 0.5)},
-	MARKET: {"name": "시장", "cost": 50, "hp": 70, "tech": "math", "sand": false, "sea": false, "color": Color(0.85, 0.65, 0.1)},
+	BARRACKS: {"name": "병영", "cost": 30, "hp": 100, "sand": true, "sea": false, "model": "barracks", "color": Color(0.45, 0.45, 0.5)},
+	MARKET: {"name": "시장", "cost": 50, "hp": 70, "tech": "math", "sand": true, "sea": false, "color": Color(0.85, 0.65, 0.1)},
 	FARM: {"name": "밭", "cost": 25, "hp": 50, "sand": false, "sea": false, "evolves_to": FARMSTEAD, "model": "field", "color": Color(0.35, 0.55, 0.2)},
 	FISHERY: {"name": "낚시터", "cost": 25, "hp": 50, "sand": true, "sea": false, "tech": "fishing", "on_water": true, "evolves_to": FISH_VILLAGE, "model": "fishery", "color": Color(0.2, 0.65, 0.75)},
 	TRADING_POST: {"name": "교역소", "cost": 40, "hp": 70, "tech": "commerce", "sand": true, "sea": false, "on_water": true, "open_sea": true, "unique": true, "color": Color(0.7, 0.35, 0.75)},
 	LIBRARY: {"name": "도서관", "cost": 40, "hp": 60, "sand": true, "sea": false, "evolves_to": LAB, "model": "library", "color": Color(0.55, 0.35, 0.65)},
-	LAB: {"name": "대학", "cost": 80, "hp": 120, "tech": "astronomy", "sand": false, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
+	LAB: {"name": "대학", "cost": 80, "hp": 120, "tech": "astronomy", "sand": true, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
 	MINE: {"name": "광산", "cost": 60, "hp": 100, "tech": "mining", "sand": false, "sea": false, "mountain_only": true, "evolves_to": SMELTER, "model": "mine", "color": Color(0.5, 0.45, 0.4)},
 	SHOOTING_RANGE: {"name": "사격장", "cost": 30, "hp": 100, "tech": "archery", "sand": false, "sea": false, "model": "archery_range", "color": Color(0.3, 0.5, 0.35)},
 	OBSERVATORY: {"name": "천문대", "cost": 60, "hp": 100, "tech": "astronomy", "sand": false, "sea": false, "mountain_only": true, "model": "observatory", "color": Color(0.3, 0.3, 0.6)},
@@ -134,7 +134,7 @@ const SETTLER_TIME: float = 30.0 ## 생산 시간(게임 초), 도시마다 한 
 const CITY_MIN_DIST: int = 4 ## 다른 도시와 떨어져야 하는 거리(가로·세로 차이 중 큰 값)
 ## 안개·유적지·미니맵 (기획서 3장, 7.2)
 const VISION_RANGE: float = 4.0 ## 유닛(분대·개척자) 주변 이 거리(칸) 안을 밝힌다
-const RUIN_COUNT: int = 12 ## 유적지 수 (평원 칸)
+const RUIN_COUNT: int = 12 ## 유적지 수 (평원·사막 모래 칸)
 const RUIN_GOLD: Vector2i = Vector2i(60, 100) ## 유적지 골드 보상 범위
 const RUIN_RP_CHANCE: float = 0.3 ## 골드 대신 연구포인트 +1을 줄 확률
 const FOG_COLOR: Color = Color(0.2, 0.22, 0.28) ## 밝히지 않은 칸
@@ -192,11 +192,19 @@ const MAP_NOISE_FREQ: float = 0.045 ## 섬 노이즈 주파수 (낮을수록 큰
 const MAP_MIN_ISLAND: int = 10 ## 이보다 작은 섬은 바다로 지운다
 const MAP_FOREST_RATIO: float = 0.15 ## 해안이 아닌 땅 중 숲 비율
 const MAP_MOUNTAIN_RATIO: float = 0.08 ## 해안이 아닌 땅 중 산 비율
+const MAP_DESERT_FREQ: float = 0.02 ## 사막 지대 노이즈 주파수 (낮을수록 큰 덩어리)
+const MAP_DESERT_RATE: float = 0.15 ## 해안이 아닌 땅 중 사막 지대 비율. 그 안의 평원·숲은 모래가 된다
+const MAP_RIVER_COUNT: int = 4 ## 산에서 바다로 흐르는 강 수
+const MAP_RIVER_MIN: int = 4 ## 강 길이(칸) 최소
+const MAP_RIVER_MAX: int = 20 ## 강 길이(칸) 최대
+const MAP_RIVER_TRIES: int = 200 ## 강 자리를 찾는 시도 횟수 상한
 const START_ISLAND_PLAINS: int = 30 ## 첫 도시는 평원이 이만큼 이상인 섬의 평원 칸에만 세운다
 const FOREST_SPEED: float = 0.7 ## 숲 위 이동속도 배율 (아군·적 모두) (기획서 3장)
 const SEA_CROSS_SPEED: float = 0.4 ## 바닷길이 막혔을 때 해적이 바다 칸을 걸어 건너는 속도 배율 (기획서 6장)
-## 숲·산에 지을 수 있는 건물 (평원은 전부, 모래는 건물의 sand 값) (기획서 3장)
-const FOREST_BUILDINGS: Array[int] = [HOUSE, MANSION, LIBRARY, TOWER, FORTRESS]
+const RIVER_SPEED: float = 0.4 ## 강 위 이동속도 배율 (아군·적 모두) (기획서 3장)
+const SAND_HP_RATE: float = 0.5 ## 모래 위 건물·도시의 최대 체력 배율 (기획서 3장)
+const FOREST_BUILD_RATE: float = 2.0 ## 숲 위 건설·레벨업·진화 시간 배율 (기획서 3장)
+## 산에 지을 수 있는 건물 (평원·숲은 땅 건물 전부, 모래는 건물의 sand 값) (기획서 3장)
 const MOUNTAIN_BUILDINGS: Array[int] = [TOWER, FORTRESS, MINE, SMELTER, OBSERVATORY]
 const MINE_GOLD_LV: Array[int] = [20, 32, 48] ## 광산 정산 골드 (기획서 5.1)
 const SMELTER_GOLD_LV: Array[int] = [67, 82, 96] ## 제련소 정산 골드 (기획서 5.2.1)
@@ -216,8 +224,8 @@ const DMG_PERF: Array[float] = [1.0, 0.75, 0.5] ## 파손 단계별 건물 성�
 const SOLDIER_DMG_FLOOR: float = 0.5 ## 병영 병사 능력 = 이 값 + (1 - 이 값) × 건물 체력 비율
 const REPAIR_RATE: float = 0.5 ## 건물 수리비 = 투자 골드 × 잃은 체력 비율 × 이 값
 const HQ_REPAIR_COST: int = 50 ## 본부 수리비 = 이 값 × 잃은 체력 비율
-const HOUSE_GOLD_LV: Array[int] = [10, 16, 24] ## 모래 위는 ×1.5
-const MANSION_GOLD_LV: Array[int] = [34, 41, 48] ## 저택 정산 골드, 모래 위는 ×1.5 (기획서 5.2.1)
+const HOUSE_GOLD_LV: Array[int] = [10, 16, 24]
+const MANSION_GOLD_LV: Array[int] = [34, 41, 48] ## 저택 정산 골드 (기획서 5.2.1)
 const FARM_FOOD_LV: Array[int] = [5, 8, 12]
 const FARMSTEAD_FOOD_LV: Array[int] = [17, 20, 24] ## 농장 정산 식량 (기획서 5.2.1)
 const PORT_CAPACITY_LV: Array[int] = [4, 6, 8]
@@ -238,7 +246,6 @@ const TRADE_OFFERS_LV: Array[int] = [1, 1, 1] ## 교역소 레벨별 거래 수 
 const TRADES: Array = [
 	{"id": "gold_rp", "name": "골드 60 → 연구포인트 1", "gold": 60, "food": 0},
 ]
-const FOOD_PER_PLAINS: int = 1
 const MARKET_HOUSE_BONUS_LV: Array[float] = [0.25, 0.4, 0.6] ## 시장과 4방향으로 붙은 집의 정산 골드 보너스 (기획서 5.1)
 const LIBRARY_RESEARCH_LV: Array[int] = [3, 4, 5] ## 웨이브 정산 때 얻는 연구수치 (기획서 5.4)
 const LAB_RESEARCH_LV: Array[int] = [6, 7, 9] ## 대학 (천문학 보너스 +1을 더하면 7/8/10, 대학은 천문학이 있어야 지을 수 있다) (기획서 5.2.1)
@@ -257,7 +264,7 @@ const TECHS: Dictionary = {
 	"tools": {"name": "농기구", "desc": "밭 식량 +30%", "col": 1, "row": 0, "pre": ["toolmaking"]},
 	"mining": {"name": "채광", "desc": "광산 해금", "col": 1, "row": 2, "pre": ["toolmaking"]},
 	"archery": {"name": "궁술", "desc": "사격장·방어탑 해금", "col": 1, "row": 3, "pre": ["toolmaking"]},
-	"waterwheel": {"name": "물레방아", "desc": "평원 칸 식량 +1 → +1.5, 어촌 해금", "col": 2, "row": 0, "pre": ["tools"]},
+	"waterwheel": {"name": "물레방아", "desc": "어촌 해금 (효과는 연구 정리 때 다시 정함)", "col": 2, "row": 0, "pre": ["tools"]},
 	"ironwork": {"name": "철기 제작", "desc": "병영·사격장 레벨 3 해금", "col": 2, "row": 2, "pre": ["mining"]},
 	"engineering": {"name": "공학", "desc": "건물 레벨업·진화 비용 -20%, 요새 해금", "col": 3, "row": 0, "pre": ["waterwheel"]},
 	"windmill": {"name": "풍차", "desc": "밭 식량 +50%, 농장 해금", "col": 3, "row": 1, "pre": ["waterwheel"]},
@@ -290,8 +297,8 @@ static func upgrade_cost(id: int, to_level: int) -> int:
 	return base if to_level <= 2 else roundi(base * 1.5)
 
 
-static func house_gold(level: int, sand: bool, id: int = HOUSE) -> int:
-	return roundi((MANSION_GOLD_LV if id == MANSION else HOUSE_GOLD_LV)[level - 1] * (1.5 if sand else 1.0))
+static func house_gold(level: int, id: int = HOUSE) -> int:
+	return (MANSION_GOLD_LV if id == MANSION else HOUSE_GOLD_LV)[level - 1]
 
 
 ## 낚시터·어촌 식량 배율 (기획서 5.2.1)
@@ -389,7 +396,7 @@ static func science_bonus(techs: Dictionary) -> int:
 static func effect_text(id: int, level: int, techs: Dictionary = {}) -> String:
 	var i: int = level - 1
 	if id == HOUSE or id == MANSION:
-		return "골드 +%d (모래 위 +%d)" % [house_gold(level, false, id), house_gold(level, true, id)]
+		return "골드 +%d" % house_gold(level, id)
 	if id == MINE:
 		return "산 위에만 · 골드 +%d" % MINE_GOLD_LV[i]
 	if id == SMELTER:

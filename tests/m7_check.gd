@@ -11,7 +11,7 @@ func _initialize() -> void:
 	fails += _check(Balance.upgrade_cost(Balance.HOUSE, 2) == 20 and Balance.upgrade_cost(Balance.HOUSE, 3) == 30, "집 레벨업 20/30")
 	fails += _check(Balance.upgrade_cost(Balance.FARM, 3) == 38 and Balance.upgrade_cost(Balance.PORT, 3) == 75, "밭 38, 항구 75")
 	var f: Field = _island()
-	# 밭은 평원에만, 모래 위 병영·시장 불가
+	# 모래에는 밭만 불가 (기획서 3장)
 	fails += _check(f.can_build(Balance.FARM, Vector2i(5, 5)), "평원에 밭")
 	fails += _check(not f.can_build(Balance.FARM, Vector2i(9, 5)), "모래에 밭 불가")
 	# 레벨 3까지: 체력 ×2, 그 이상은 불가
@@ -21,21 +21,22 @@ func _initialize() -> void:
 	fails += _check(f.hp[Vector2i(5, 5)] == 75.0, "레벨 2 체력 +50%")
 	f.upgrade(Vector2i(5, 5))
 	fails += _check(f.hp[Vector2i(5, 5)] == 100.0 and not f.can_upgrade(Vector2i(5, 5)), "레벨 3 체력 +100%, 최고 레벨")
-	# 정산 수입: 집 레벨 3 = 24, 모래 위 집 레벨 1 = 15, 밭 레벨 2 = 식량 +8
+	fails += _check(f.can_build(Balance.BARRACKS, Vector2i(9, 5)) and f.can_build(Balance.MARKET, Vector2i(9, 5)), "모래에 병영·시장 가능")
+	# 정산 수입: 집 레벨 3 = 24, 모래 위 집 레벨 1 = 10(보너스 없음), 밭 레벨 2 = 식량 +8 (평원 식량 없음)
 	f.build(Balance.HOUSE, Vector2i(9, 5))
 	f.build(Balance.FARM, Vector2i(6, 5))
 	f.upgrade(Vector2i(6, 5))
-	var plains: int = f.cells.values().count(Piece.PLAINS)
 	var hq_gold: int = Balance.HQ_BASE_GOLD * f.hqs.size() # 본부 기본 골드
-	fails += _check(f.income() == Vector2i(24 + 15 + hq_gold, 8 + plains), "수입: 골드 %d, 식량 %d" % [24 + 15 + hq_gold, 8 + plains])
+	fails += _check(f.income() == Vector2i(24 + 10 + hq_gold, 8), "수입: 골드 %d, 식량 8" % [24 + 10 + hq_gold])
+	fails += _check(f.max_hp(Vector2i(9, 5)) == 25.0, "모래 위 집 체력 절반 25")
 	# 부서진 건물은 수리해도 돌아오지 않고, 살아남은 건물의 피해는 수리하면 회복된다
 	f.damage(Vector2i(5, 5), 1000.0)
 	fails += _check(not f.buildings.has(Vector2i(5, 5)), "체력 0이면 파괴")
-	f.damage(Vector2i(9, 5), 20.0)
-	fails += _check(f.hp[Vector2i(9, 5)] == 30.0, "피해를 입는다")
+	f.damage(Vector2i(9, 5), 10.0)
+	fails += _check(f.hp[Vector2i(9, 5)] == 15.0, "피해를 입는다 (모래 위 25 - 10)")
 	f.repair_all()
 	fails += _check(not f.buildings.has(Vector2i(5, 5)) and not f.levels.has(Vector2i(5, 5)), "파괴된 건물은 복구되지 않는다")
-	fails += _check(f.hp[Vector2i(9, 5)] == 50.0, "살아남은 건물의 피해는 수리하면 회복된다")
+	fails += _check(f.hp[Vector2i(9, 5)] == 25.0, "살아남은 건물의 피해는 수리하면 회복된다")
 	fails += _check(f.can_build(Balance.HOUSE, Vector2i(5, 5)), "빈 땅이 되어 다시 지을 수 있다")
 	# 병영 레벨: 근접 분대 인원은 3명 고정, 병종만 바뀐다 (분대 생산 자체는 r3_check)
 	for lv in [1, 2, 3]:

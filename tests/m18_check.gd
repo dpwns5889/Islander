@@ -4,14 +4,14 @@ extends SceneTree
 
 func _initialize() -> void:
 	var fails: int = 0
-	# 2. 건설 조건: 숲은 집·도서관·방어탑, 산은 방어탑만
+	# 2. 건설 조건: 숲은 땅 건물 전부, 산은 방어탑만 (기획서 3장)
 	var f: Field = _field()
 	fails += _check(f.can_build(Balance.HOUSE, Vector2i(5, 5)) and f.can_build(Balance.LIBRARY, Vector2i(5, 5)) and f.can_build(Balance.TOWER, Vector2i(5, 5)), "숲: 집·도서관·방어탑")
-	fails += _check(not f.can_build(Balance.FARM, Vector2i(5, 5)) and not f.can_build(Balance.BARRACKS, Vector2i(5, 5)) and not f.can_build(Balance.LAB, Vector2i(5, 5)), "숲: 밭·병영·연구소 불가")
+	fails += _check(f.can_build(Balance.FARM, Vector2i(5, 5)) and f.can_build(Balance.BARRACKS, Vector2i(5, 5)), "숲: 밭·병영도 가능")
 	fails += _check(f.can_build(Balance.TOWER, Vector2i(6, 5)) and not f.can_build(Balance.HOUSE, Vector2i(6, 5)) and not f.can_build(Balance.PORT, Vector2i(6, 5)), "산: 방어탑만")
 	fails += _check(f.can_build(Balance.FARM, Vector2i(7, 5)), "평원: 전부")
-	# 3. 식량: 평원 칸만 (숲·산은 0)
-	fails += _check(f.income().y == 3, "식량은 평원 칸 3개만 (%d)" % f.income().y)
+	# 3. 식량: 지형 칸은 식량을 내지 않는다
+	fails += _check(f.income().y == 0, "지형 칸 식량 없음 (%d)" % f.income().y)
 	# 4. 산은 걸을 수 없다: 길찾기에서 막히고 섬이 갈라진다
 	fails += _check(f.is_land(Vector2i(6, 5)) and not f.is_walkable(Vector2i(6, 5)) and f.is_walkable(Vector2i(5, 5)), "산은 땅이지만 걸을 수 없다")
 	var isl: Dictionary = f.island_map()

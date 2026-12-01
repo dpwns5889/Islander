@@ -48,7 +48,7 @@ func _initialize() -> void:
 	f.build(Balance.TRADING_POST, Vector2i(3, 6))
 	fails += _check(f.trading_post() == Vector2i(3, 6) and not f.can_build(Balance.TRADING_POST, Vector2i(3, 7)), "교역소는 1개만")
 	# 낚시터 수입: 평원 칸 식량 + 두 낚시터
-	var plains: int = f.cells.values().count(Piece.PLAINS)
+	var plains: int = 0 # 평원 칸 식량은 없어졌다 (기획서 3장)
 	var want: int = plains + f.fishing_food(Vector2i(6, 6)) + f.fishing_food(Vector2i(3, 8))
 	fails += _check(f.income().y == want, "정산 식량 = 평원 %d + 낚시터 (%d)" % [plains, f.income().y])
 	f.upgrade(Vector2i(3, 8))
