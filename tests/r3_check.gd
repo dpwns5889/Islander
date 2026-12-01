@@ -48,7 +48,10 @@ func _initialize() -> void:
 	b.cancel_squad(bar, 0)
 	# 분대별 이동 명령
 	var dest: Vector2i = Vector2i(5, 5)
+	for u in b.squad_units(2):
+		u.repath = 0.4
 	b.command_move(dest, [2])
+	fails += _check(b.squad_units(2).all(func(u: Unit) -> bool: return u.repath == 0.0), "이동 명령을 받으면 경로 주기를 기다리지 않고 바로 다시 계산한다")
 	fails += _check(b.squad_units(2).all(func(u: Unit) -> bool: return u.order == dest) and b.squad_units(1).all(func(u: Unit) -> bool: return u.order.x < 0), "고른 분대만 이동 명령을 받는다")
 	for u in b.squad_units(2):
 		u.order = Vector2i(-1, -1)
