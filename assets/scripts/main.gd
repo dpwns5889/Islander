@@ -1279,7 +1279,7 @@ func _refresh_squads() -> void:
 	if city:
 		var cost: Vector2i = Balance.settler_cost(field.hqs.size())
 		if battle.settler_jobs.has(selected_cell):
-			settler_button.text = "개척자 생산 중 %d초 (누르면 취소)" % ceili(battle.settler_jobs[selected_cell]["left"])
+			settler_button.text = "개척자 생산 중 %d초 · 생산 정지 (누르면 취소)" % ceili(battle.settler_jobs[selected_cell]["left"])
 			settler_button.disabled = false
 		else:
 			settler_button.text = "개척자 생산 %dG · 식량 %d (%d초)" % [cost.x, cost.y, int(Balance.SETTLER_TIME)]
@@ -1359,7 +1359,7 @@ func _refresh_hud() -> void:
 		if field.hp_ratio(h) < 1.0:
 			cb.text += " · 체력 %d/%d" % [ceili(field.hqs[h]), Balance.HQ_HP]
 		if battle != null and battle.settler_jobs.has(h):
-			cb.text += " · 개척자 %d초" % ceili(battle.settler_jobs[h]["left"])
+			cb.text += " · 개척자 %d초 · 생산 정지" % ceili(battle.settler_jobs[h]["left"])
 	var all_cost: int = _repair_all_cost()
 	repair_all_button.visible = all_cost > 0
 	repair_all_button.text = "전체 수리 %dG" % all_cost
