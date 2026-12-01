@@ -736,7 +736,12 @@ func _set_model(c: Vector2i) -> void:
 	if not hqs.has(c):
 		kind = Balance.BUILDINGS[buildings[c]]["model"]
 		level = mini(levels[c], Balance.MAX_LEVEL)
-	var md: Dictionary = Toon.model(Balance.model_path(kind, level, variants[c], Balance.damage_stage(hp_ratio(c))))
+	var path: String = Balance.model_path(kind, level, variants[c], Balance.damage_stage(hp_ratio(c)))
+	if is_building(c): # 새로 짓는 중이면 진행도에 맞는 공사 모델 (기획서 5.1.1)
+		var bp: String = Balance.build_model_path(kind, 1.0 - jobs[c]["left"] / Balance.BUILD_TIME)
+		if ResourceLoader.exists(bp):
+			path = bp
+	var md: Dictionary = Toon.model(path)
 	var mi: MeshInstance3D = _nodes[c][0]
 	if mi.mesh == md["mesh"]:
 		return
@@ -1200,6 +1205,8 @@ func start_job(c: Vector2i, kind: String, cost: int, to: int = 0) -> void:
 	add_child(label)
 	jobs[c] = {"kind": kind, "left": Balance.BUILD_TIME, "cost": cost, "to": to, "label": label}
 	_job_label(c)
+	if buildings.has(c):
+		_tint(c) # 새로 지으면 공사 모델로 바꾼다
 
 
 ## 새로 짓는 중인지(효과 없음)
@@ -1222,8 +1229,11 @@ func tick_jobs(dt: float) -> Array:
 		j["left"] -= dt
 		if j["left"] > 0.0:
 			_job_label(c)
+			if j["kind"] == "build":
+				_tint(c)
 			continue
 		_end_job(c)
+		_tint(c) # 공사 모델 → 정상 모델
 		if j["kind"] == "upgrade":
 			upgrade(c)
 		elif j["kind"] == "evolve":

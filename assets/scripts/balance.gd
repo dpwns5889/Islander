@@ -321,6 +321,13 @@ static func model_path(kind: String, level: int, variant: int, stage: int = 0) -
 	return "res://assets/models/%s/%s/%s%s.glb" % [kind, name, name, suffix]
 
 
+## 공사 모델 경로: 진행도(0~1) 0~33% → 1, 34~66% → 2, 67~99% → 3 (기획서 5.1.1, 7.2)
+static func build_model_path(kind: String, progress: float) -> String:
+	var pct: int = floori(progress * 100.0)
+	var stage: int = 1 + int(pct >= 34) + int(pct >= 67)
+	return "res://assets/models/%s/%s_build/%s_build%d.glb" % [kind, kind, kind, stage]
+
+
 ## 체력 비율(0~1)에 따른 파손 단계 0~2 (기획서 5.2.2)
 static func damage_stage(ratio: float) -> int:
 	if ratio <= DMG_STAGE2 + 0.0001:
