@@ -9,22 +9,20 @@ func _initialize() -> void:
 	fails += _check(Balance.damage_stage(0.61) == 0 and Balance.damage_stage(0.6) == 1 and Balance.damage_stage(0.31) == 1 and Balance.damage_stage(0.3) == 2, "파손 단계 경계 60% / 30%")
 	fails += _check(is_equal_approx(Balance.soldier_damage_mult(0.3), 0.65) and is_equal_approx(Balance.soldier_damage_mult(0.8), 0.9) and is_equal_approx(Balance.soldier_damage_mult(1.0), 1.0), "병사 배율: 30%면 65%, 80%면 90%")
 	fails += _check(Balance.invested(Balance.HOUSE, 3) == 70, "레벨 3 집의 투자 골드 70")
-	# 모델 파일이 레벨·번호·단계마다 있다
+	# 모델 파일이 레벨·파손 단계마다 있다
 	var missing: Array[String] = []
 	for id in Balance.BUILDINGS:
 		var data: Dictionary = Balance.BUILDINGS[id]
 		if not data.has("model"):
 			continue
 		for level in [1, 2, 3]:
-			for variant in ([data["model_variant"][level - 1]] if data.has("model_variant") else range(1, int(data["model_variants"]) + 1)):
-				for stage in [0, 1, 2]:
-					var path: String = Balance.model_path(data["model"], level, variant, stage)
-					if not ResourceLoader.exists(path):
-						missing.append(path)
-	for variant in [Balance.HQ_MODEL_VARIANT]:
-		for stage in [0, 1, 2]:
-			if not ResourceLoader.exists(Balance.model_path(Balance.HQ_MODEL, 0, variant, stage)):
-				missing.append(Balance.model_path(Balance.HQ_MODEL, 0, variant, stage))
+			for stage in [0, 1, 2]:
+				var path: String = Balance.model_path(data["model"], level, stage)
+				if not ResourceLoader.exists(path):
+					missing.append(path)
+	for stage in [0, 1, 2]:
+		if not ResourceLoader.exists(Balance.model_path(Balance.HQ_MODEL, 0, stage)):
+			missing.append(Balance.model_path(Balance.HQ_MODEL, 0, stage))
 	fails += _check(missing.is_empty() and Balance.BUILDINGS[Balance.BARRACKS].has("model"), "모델 파일 (없는 것 %s)" % [missing])
 
 	var main: Node = load("res://assets/scenes/main.tscn").instantiate()
