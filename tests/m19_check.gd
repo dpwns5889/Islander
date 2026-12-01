@@ -38,11 +38,13 @@ func _initialize() -> void:
 	f.hqs[Vector2i(4, 5)] = 1.0
 	f.damage(Vector2i(6, 5), 5.0)
 	fails += _check(f.territory_of.size() == 1 and not f.in_territory(Vector2i(8, 6)), "파괴된 본부의 영역은 사라진다")
-	# 4. 식량 정산: 평원 칸 +1은 영역 안만 (영역 3x3 안 평원 2칸)
+	# 4. 식량 정산: 영역 밖 밭은 식량을 내지 않는다
 	var pf: Field = _line(10)
+	pf.build(Balance.FARM, Vector2i(5, 5))
+	pf.build(Balance.FARM, Vector2i(9, 5))
 	pf.territory_enabled = true
 	pf.claim_start(Vector2i(4, 5))
-	fails += _check(pf.income().y == 2, "평원 식량은 영역 안 2칸만 (%d)" % pf.income().y)
+	fails += _check(pf.income().y == Balance.FARM_FOOD_LV[0], "영역 안 밭 식량만 (%d)" % pf.income().y)
 	# 5. 낚시터: 해적은 육지 쪽에서 낚시터를 공격한다
 	var lf: Field = _line(6)
 	var wcell: Vector2i = Vector2i(6, 6) # 땅(4..9, 5) 바로 아래 물

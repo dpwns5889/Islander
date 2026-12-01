@@ -1357,7 +1357,7 @@ func _refresh_hud() -> void:
 		var h: Vector2i = cities[i]
 		cb.text = "도시 %s Lv %d · 영역 %d칸 · 식량 %d/%d" % [_hq_name(h), field.hq_level[h], field.territory_of[h].size(), field.hq_food[h], field.next_level_food(h)]
 		if field.hp_ratio(h) < 1.0:
-			cb.text += " · 체력 %d/%d" % [ceili(field.hqs[h]), Balance.HQ_HP]
+			cb.text += " · 체력 %d/%d" % [ceili(field.hqs[h]), field.hq_max(h)]
 		if battle != null and battle.settler_jobs.has(h):
 			cb.text += " · 개척자 %d초 · 생산 정지" % ceili(battle.settler_jobs[h]["left"])
 	var all_cost: int = _repair_all_cost()
@@ -1377,7 +1377,7 @@ func _refresh_hud() -> void:
 	upgrade_button.visible = not field.hqs.has(selected_cell)
 	if upgrade_panel.visible and field.hqs.has(selected_cell): # 본부는 강화하지 않고 수리만 한다 (기획서 5.3)
 		upgrade_title.text = "도시 %s Lv %d" % [_hq_name(selected_cell), field.hq_level[selected_cell]]
-		upgrade_effect.text = "체력 %d / %d" % [ceili(field.hqs[selected_cell]), Balance.HQ_HP]
+		upgrade_effect.text = "체력 %d / %d" % [ceili(field.hqs[selected_cell]), field.hq_max(selected_cell)]
 	elif upgrade_panel.visible:
 		var bid: int = field.buildings[selected_cell]
 		var lv: int = field.levels[selected_cell]
@@ -1454,10 +1454,12 @@ func _take_ruins() -> void:
 func _build_minimap() -> void:
 	var sz: Vector2i = field.bounds.size # 한 칸 = 한 도트, 왼쪽 위가 bounds.position (안개 텍스처와 같다)
 	_mini_terrain = Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8)
-	_mini_terrain.fill(Color(0.2, 0.48, 0.82))
-	for c in field.cells:
-		if field.bounds.has_point(c):
-			_mini_terrain.set_pixelv(c - field.bounds.position, Field.color_of(field.cells[c]))
+	_mini_terrain.fill(Field.SEA_COLOR)
+	for y in range(field.bounds.position.y, field.bounds.end.y):
+		for x in range(field.bounds.position.x, field.bounds.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			if field.cells.has(c) or field.is_coast(c): # 해안·강은 연한 물색 (기획서 3장)
+				_mini_terrain.set_pixelv(c - field.bounds.position, Field.color_of(field.terrain_at(c)))
 	_mini_img = Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8)
 	minimap.texture = ImageTexture.create_from_image(_mini_img)
 	_refresh_minimap()

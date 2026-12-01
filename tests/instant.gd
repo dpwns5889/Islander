@@ -17,6 +17,6 @@ static func upgrade(main: Node) -> bool:
 
 
 static func finish(main: Node) -> void:
-	for d: Array in main.field.tick_jobs(Balance.BUILD_TIME):
+	for d: Array in main.field.tick_jobs(Balance.BUILD_TIME * Balance.FOREST_BUILD_RATE):
 		main._job_done(d[0], d[1])
 	main._refresh_hud() # 공사가 끝난 뒤의 패널 글자·버튼

@@ -44,7 +44,7 @@ func _initialize() -> void:
 	var mi: MeshInstance3D = f._nodes[house][0]
 	var meshes: Array[Mesh] = [mi.mesh]
 	var full_gold: int = f.income().x
-	var house_gold: float = Balance.house_gold(1, f.cells[house] == Piece.SAND)
+	var house_gold: float = Balance.house_gold(1)
 	fails += _check(f.repair_cost(house) == 0 and f.total_repair_cost() == 0, "멀쩡하면 수리비 0")
 	# 체력 50: 60%는 1단계, 30%는 2단계
 	f.damage(house, 20.0)

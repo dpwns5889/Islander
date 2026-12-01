@@ -6,8 +6,9 @@ extends RefCounted
 const SEA: int = 0
 const PLAINS: int = 1
 const SAND: int = 2
-const FOREST: int = 3 ## 숲: 이동 느림, 식량 0 (기획서 3장)
+const FOREST: int = 3 ## 숲: 이동 느림, 공사 시간 2배 (기획서 3장)
 const MOUNTAIN: int = 4 ## 산: 이동 불가 (기획서 3장)
+const RIVER: int = 5 ## 강: 땅이지만 건설 불가, 이동 느림 (기획서 3장)
 
 const SEVEN: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(0, 2)]
 

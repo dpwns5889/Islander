@@ -24,7 +24,7 @@ func _initialize() -> void:
 		listed.append_array(cat["ids"])
 	fails += _check(not listed.has(Balance.LAB) and not listed.has(Balance.MANSION) and not listed.has(Balance.FORTRESS) and listed.has(Balance.LIBRARY) and listed.has(Balance.HOUSE), "건설 목록에는 기본 건물만")
 	# 수치
-	fails += _check(Balance.house_gold(1, false, Balance.MANSION) == 34 and Balance.house_gold(3, false, Balance.MANSION) == 48 and Balance.house_gold(1, true, Balance.MANSION) == 51, "저택 골드 34/41/48, 모래 ×1.5")
+	fails += _check(Balance.house_gold(1, Balance.MANSION) == 34 and Balance.house_gold(3, Balance.MANSION) == 48, "저택 골드 34/48")
 	fails += _check(Balance.FARMSTEAD_FOOD_LV == [17, 20, 24] and Balance.SMELTER_GOLD_LV == [67, 82, 96], "농장·제련소 수치")
 	fails += _check(Balance.fishing_food(40, 1, Balance.FISH_VILLAGE) == 25 and Balance.fishing_food(40, 3, Balance.FISH_VILLAGE) == 36, "어촌 식량 배율 ×2.8/×4.0")
 	fails += _check(Balance.tower_atk(Balance.FORTRESS, 1) == 11.0 and Balance.tower_range(Balance.FORTRESS, 3) == 5.0 and Balance.tower_atk(Balance.TOWER, 3) == 8.0, "요새·방어탑 공격·사거리")

@@ -11,7 +11,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><a href="#1">1. 개요</a></li>
 <li><a href="#2">2. 핵심 루프</a></li>
 <li><a href="#3">3. 맵과 지형</a><ul>
-<li><a href="#_1">숲과 산 규칙</a></li>
+<li><a href="#_1">숲·산·강·모래 규칙</a></li>
 <li><a href="#_2">안개</a></li>
 <li><a href="#_3">유적지(보물)</a></li>
 </ul>
@@ -57,7 +57,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-01</li>
-<li>게임 버전: 0.2.17</li>
+<li>게임 버전: 0.2.18</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -87,57 +87,88 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <h2 id="3">3. 맵과 지형</h2>
 <ul>
 <li>맵은 <strong>96x96</strong> 고정 크기이고 판마다 시드(<code>run_seed</code>)로 노이즈 생성한 <strong>군도</strong>다(크고 작은 섬 여러 개와 바다). 맵 가장자리 <strong>4칸</strong>은 항상 바다이고, 해적은 그 가장자리에서 온다(6장).</li>
-<li><strong>생성</strong>: 가장자리 안쪽 칸의 노이즈 값(주파수 0.045, 가장자리 10칸 안에서는 낮춘다) 상위 <strong>35%</strong>가 땅이다. <strong>10칸보다 작은 섬</strong>은 바다로 지운다. 바다와 닿은 땅은 모래, 나머지 안쪽 땅은 다른 노이즈로 상위 8%가 산, 그다음 15%(안쪽 땅 기준)가 숲, 나머지가 평원이다. 수치는 <code>balance.gd</code>의 <code>MAP_*</code>에 둔다.</li>
+<li><strong>생성</strong>: 아래 순서로 만든다. 수치는 <code>balance.gd</code>의 <code>MAP_*</code>에 둔다.</li>
+<li><strong>바다와 땅</strong>: 가장자리 안쪽 칸의 노이즈 값(주파수 0.045, 가장자리 10칸 안에서는 낮춘다) 상위 <strong>35%</strong>가 땅이다. <strong>10칸보다 작은 섬</strong>은 바다로 지운다.</li>
+<li><strong>모래·산·숲·평원</strong>: 바다와 닿은 땅은 모래, 나머지 안쪽 땅은 다른 노이즈로 상위 8%가 산, 그다음 15%(안쪽 땅 기준)가 숲, 나머지가 평원이다.</li>
+<li><strong>사막</strong>: 사막용 노이즈(주파수 0.02, <code>MAP_DESERT_FREQ</code>)로 안쪽 땅 기준 상위 <strong>15%</strong>(<code>MAP_DESERT_RATE</code>)가 사막 지대다. 그 안의 평원·숲은 모래가 되고 산은 그대로다. 사막은 지형 종류가 아니라 모래가 많이 모인 지역이고, 경계는 노이즈 값으로 딱 끊으며 화면·미니맵·UI에 따로 표시하지 않는다.</li>
+<li><strong>강</strong>: 아래 "강 만들기"대로 <strong>4개</strong>(<code>MAP_RIVER_COUNT</code>)를 만든다.</li>
+<li><strong>해안</strong>: 땅(강 포함)과 4방향으로 닿은 물 칸은 해안, 나머지 물은 바다다(섬 안 호수도 같다).</li>
+<li><strong>시작 섬 검사</strong>: 아래 "첫 도시 자리" 조건의 섬이 없으면 시드를 바꿔 처음부터 다시 만든다(사막·강이 시작 섬을 따로 피하지 않는다).</li>
 <li><strong>첫 도시 자리</strong>: 평원이 <strong>30칸 이상</strong>인 섬(산으로 끊긴 땅은 다른 섬)의 평원 칸만 고를 수 있다(<code>START_ISLAND_PLAINS</code>). 그런 섬이 없으면 시드를 바꿔 다시 만든다. 고를 수 있는 칸은 커서가 하늘색, 아니면 빨강이다.</li>
-<li>지형은 평원 / 모래 / 숲 / 산 / 바다 5종이다. 바다와 닿은 땅은 모래, 섬 안쪽은 평원이고 숲·산이 섞인다. 지형은 판 동안 바뀌지 않는다.</li>
+<li>지형은 평원 / 모래 / 숲 / 산 / 강 / 해안 / 바다 <strong>7종</strong>이다. 바다와 닿은 땅과 사막 지대는 모래, 섬 안쪽은 평원이고 숲·산이 섞이며 산에서 바다로 강이 흐른다. 지형은 판 동안 바뀌지 않는다.</li>
+<li>"땅 건물"은 집·밭·병영·항구·시장·도서관·방어탑(진화 건물 포함)이다. 광산·천문대는 산 전용, 낚시터·교역소는 해안 전용이다(5.1).</li>
 </ul>
 <table>
 <thead>
 <tr>
 <th>지형</th>
-<th>보너스</th>
+<th>효과</th>
 <th>건축</th>
-<th>비고</th>
+<th>이동 (아군·적 모두)</th>
+<th>색</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>평원</td>
-<td>식량 +1 (생산 틱)</td>
-<td>모든 건물</td>
+<td>없음</td>
+<td>땅 건물 전부</td>
+<td>×1</td>
 <td></td>
 </tr>
 <tr>
 <td>모래</td>
-<td>집의 골드 +10 → +15</td>
-<td>집·항구·낚시터·교역소·도서관·방어탑</td>
+<td>그 위 건물·도시의 <strong>최대 체력 ×0.5</strong></td>
+<td>땅 건물 중 <strong>밭 빼고</strong> 전부. 도시도 세울 수 있다</td>
+<td>×1</td>
 <td></td>
 </tr>
 <tr>
 <td>숲</td>
-<td>없음 (식량 0)</td>
-<td>집·도서관·방어탑</td>
-<td>이동속도 ×0.7 (아군·적 모두)</td>
+<td>그 위 <strong>건설·레벨업·진화 시간 ×2</strong>(20초)</td>
+<td>땅 건물 전부</td>
+<td>×0.7</td>
+<td></td>
 </tr>
 <tr>
 <td>산</td>
 <td>없음</td>
 <td>방어탑·광산·천문대</td>
-<td><strong>이동 불가</strong> (아군·적 모두). 보너스는 없다</td>
+<td><strong>지나갈 수 없다</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>강</td>
+<td>없음</td>
+<td><strong>짓지 못한다</strong></td>
+<td>×0.4</td>
+<td>평원 블록 위에 흐르는 방향으로 폭 0.5칸 물띠(해안색)</td>
+</tr>
+<tr>
+<td>해안</td>
+<td>땅과 4방향으로 닿은 물</td>
+<td>낚시터·교역소만</td>
+<td>배만 다닌다</td>
+<td>바다보다 연한 청록</td>
 </tr>
 <tr>
 <td>바다</td>
-<td>없음</td>
-<td>낚시터·교역소만</td>
-<td>항구 인접 바다에 보트 이동</td>
+<td>해안이 아닌 물</td>
+<td>짓지 못한다</td>
+<td>배만 다닌다</td>
+<td>지금 바다색</td>
 </tr>
 </tbody>
 </table>
-<h3 id="_1">숲과 산 규칙</h3>
+<h3 id="_1">숲·산·강·모래 규칙</h3>
 <ul>
-<li><strong>숲</strong>: 위를 걷는 병사·적의 이동속도가 0.7배다(해적선·보트는 바다라 영향 없음). 칸마다 식량이 없다(평원만 +1).</li>
+<li><strong>숲</strong>: 위를 걷는 병사·적의 이동속도가 0.7배다(해적선·보트는 물 위라 영향 없음). 숲 칸의 건물은 공사 시간이 2배다(5.1.1).</li>
 <li><strong>산</strong>: 땅이지만 걸을 수 없다. 길찾기에서 막히고, 산으로만 이어진 땅덩어리는 <strong>서로 다른 섬</strong>이라 항구·보트로 건너야 한다. 해적은 산 해안에 상륙하지 않는다.</li>
 <li><strong>산 위 방어탑</strong>: 근접 적은 걸어서 닿을 수 없어 공격하지 못하고, <strong>사거리 안의 원거리 적(석궁수 등)만</strong> 공격할 수 있다.</li>
+<li><strong>모래</strong>: 그 칸에 있는 건물·도시의 최대 체력이 절반이다(<code>SAND_HP_RATE</code> 0.5). 기본 체력에 레벨 보너스·진화 배율을 모두 적용한 <strong>최종 최대 체력</strong>에 곱하고, 공사 중인 건물에도 똑같이 적용한다. 수리비는 잃은 체력 비율로 계산하므로 그대로다(5.2.2).</li>
+<li><strong>강</strong>: 땅이다. 걸을 수 있지만 이동속도가 0.4배다(<code>RIVER_SPEED</code>). 길찾기 비용은 숲처럼 일반 땅과 같다(속도만 느리다). 섬을 나누지 않고, 보트·해적선은 들어가지 못하며, 낚시터 생산량의 물 칸으로 세지 않는다. 바다와 닿아도 모래로 바뀌지 않고, 항구의 "물과 맞닿은 칸" 조건에서도 물로 치지 않는다. 강 칸에는 건물·도시를 둘 수 없고 유적지도 생기지 않는다.</li>
+<li><strong>강 만들기</strong>: 산 칸을 무작위로 하나 골라, 상하좌우 4방향으로 직선을 그어 본다. 산이나 다른 강을 지나지 않고, 다른 강과 겹치거나 옆으로 붙지 않으며, <strong>4~20칸</strong>(<code>MAP_RIVER_MIN</code>, <code>MAP_RIVER_MAX</code>) 안에 물(해안·바다)에 닿는 방향만 후보다. 후보 중 하나를 무작위로 고르고, 없으면 다른 산을 고른다. 시작한 산은 산으로 남고 그 옆 칸부터 물 직전 칸까지(평원·숲·모래)가 강이 된다. 최대 200번(<code>MAP_RIVER_TRIES</code>) 시도해 4개를 못 채우면 나온 만큼만 둔다(맵을 다시 만들지 않는다).</li>
+<li><strong>미니맵</strong>: 강은 해안색, 해안은 연한 청록, 바다는 바다색으로 칠한다.</li>
 </ul>
 <h3 id="_2">안개</h3>
 <ul>
@@ -148,17 +179,17 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </ul>
 <h3 id="_3">유적지(보물)</h3>
 <ul>
-<li>섬의 평원 칸 약 <strong>12곳</strong>(<code>RUIN_COUNT</code>)에 유적지가 있다(밝은 노란 표시). <strong>아무 유닛이나(개척자 포함) 그 칸에 들어가면</strong> 보상을 즉시 받는다: 골드 60~100, 또는 30% 확률로 연구포인트 +1. 받은 유적지는 사라진다. 항구 원정은 없다.</li>
-<li>유적지는 판이 시작될 때 <strong>시작 칸에서 4칸(<code>VISION_RANGE</code>) 밖</strong>의 평원에서 무작위로 고른다. 유적지 칸에는 건물을 짓지 못한다.</li>
+<li>섬의 평원 칸과 <strong>사막 지대의 모래 칸</strong> 약 <strong>12곳</strong>(<code>RUIN_COUNT</code>)에 유적지가 있다(밝은 노란 표시). <strong>아무 유닛이나(개척자 포함) 그 칸에 들어가면</strong> 보상을 즉시 받는다: 골드 60~100, 또는 30% 확률로 연구포인트 +1. 받은 유적지는 사라진다. 항구 원정은 없다.</li>
+<li>유적지는 판이 시작될 때 <strong>시작 칸에서 4칸(<code>VISION_RANGE</code>) 밖</strong>의 평원과 사막 모래(해안 모래는 제외)에서 무작위로 고른다. 유적지 칸에는 건물을 짓지 못한다.</li>
 </ul>
 <h2 id="4">4. 개척자와 도시 확장</h2>
 <ul>
 <li><strong>생산</strong>: 도시를 클릭하면 패널에 "개척자 생산"이 있다. 비용 <strong>식량 30 + 골드 30</strong>, 생산 <strong>30초</strong>, 도시마다 한 번에 1명(<code>SETTLER_COST</code>, <code>SETTLER_TIME</code>). 생산 중에 취소하거나 도시가 무너지면 비용을 모두 돌려준다.</li>
-<li><strong>생산 중 정지</strong>: 개척자를 생산하는 동안 그 도시 <strong>영역 안의 모든 건물</strong>(골드·식량·연구수치)과 <strong>평원 칸 식량</strong>이 생산을 멈춘다. 식량이 멈추니 그 도시의 레벨 누적도 멈춘다. 도시 자체의 기본 골드 +20과 연구수치 +1은 그대로 받는다. 군사 기능(병영·항구·방어탑)과 다른 도시 영역은 영향이 없다.</li>
+<li><strong>생산 중 정지</strong>: 개척자를 생산하는 동안 그 도시 <strong>영역 안의 모든 건물</strong>(골드·식량·연구수치)이 생산을 멈춘다. 식량이 멈추니 그 도시의 레벨 누적도 멈춘다. 도시 자체의 기본 골드 +20과 연구수치 +1은 그대로 받는다. 군사 기능(병영·항구·방어탑)과 다른 도시 영역은 영향이 없다.</li>
 <li><strong>비용 증가</strong>: 비용 = 기본 × (1 + 0.5 × (살아 있는 도시 수 − 1)), 반올림(<code>SETTLER_COST_RATE</code>). 문명5처럼 무한 확장을 견제한다.</li>
 <li><strong>조작</strong>: 개척자는 도시 옆에 나온다. 분대 수 상한에 들어가지 않고 숫자키도 없다. 개척자를 <strong>좌클릭</strong>해 고르고 <strong>우클릭</strong>으로 이동하며, 하단 분대 줄 자리에 뜨는 <strong>"도시 세우기"</strong> 버튼으로 정착한다. 조건이 안 맞으면 버튼이 비활성이고 이유를 툴팁으로 보여 준다. 개척자를 고르면 분대 선택이 풀리고, 숫자키로 분대를 고르면 개척자 선택이 풀린다(우클릭은 고른 쪽만 움직인다). 명령이 없으면 그 자리에 서 있다.</li>
 <li><strong>능력치</strong>: 체력 20, 속도 1.5칸/초, 공격하지 않는다(<code>U_SETTLER</code>).</li>
-<li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
+<li><strong>정착 조건</strong>: 건물이 없는 평원·모래 칸이고(모래 위 도시는 체력이 절반, 3장) 다른 도시와 <strong>4칸 이상</strong> 떨어져야 한다(<code>CITY_MIN_DIST</code>, 대각선도 1칸으로 세는 거리: 가로·세로 차이 중 큰 값). 정착하면 개척자는 사라지고 그 칸이 새 도시가 된다(<strong>레벨 1</strong>, 영역은 5.3, 경비병은 없다).</li>
 <li><strong>이동</strong>: 땅 위로만 걷고 다른 섬으로는 항구 보트로 건넌다(6장).</li>
 <li><strong>위험</strong>: 해적은 병사와 똑같이 같은 섬의 가장 가까운 아군 유닛(병사·개척자)을 노린다. 개척자는 반격하지 않는다. 죽으면 비용을 돌려받지 못한다.</li>
 <li><strong>도시가 늘면</strong>: 분대 수 상한 +1(6장), 기본 골드 +20과 연구수치 +1(5장), 적 배율 +0.15(6장), 개척자 비용 증가.</li>
@@ -183,15 +214,15 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>20골드</td>
 <td>50</td>
 <td>처음부터</td>
-<td>평원·모래</td>
-<td>생산 틱마다 골드 +10 (모래 위 +15)</td>
+<td>평원·모래·숲</td>
+<td>생산 틱마다 골드 +10</td>
 </tr>
 <tr>
 <td>밭</td>
 <td>25골드</td>
 <td>50</td>
 <td>처음부터</td>
-<td>평원</td>
+<td>평원·숲 (<strong>모래 불가</strong>)</td>
 <td>생산 틱마다 식량 +5</td>
 </tr>
 <tr>
@@ -199,7 +230,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>30골드</td>
 <td>100</td>
 <td>처음부터</td>
-<td>평원 (도시 영역 안)</td>
+<td>평원·모래·숲 (도시 영역 안)</td>
 <td><strong>분대 생산</strong>(근접 3명, 원거리 2명은 연구 궁술 필요). 골드·식량을 내고 대기열에 넣는다. 병종은 병영 레벨로 정해짐(6장). 짓는 개수 제한은 없다</td>
 </tr>
 <tr>
@@ -215,7 +246,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>50골드</td>
 <td>80</td>
 <td>처음부터 가능</td>
-<td>평원·모래, 바다와 맞닿은 칸</td>
+<td>평원·모래·숲, 물(해안)과 맞닿은 칸</td>
 <td>인접 바다에 보트 1척(탑승 4명). 섬 사이 병사 수송</td>
 </tr>
 <tr>
@@ -223,7 +254,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>50골드</td>
 <td>70</td>
 <td>연구: 수학</td>
-<td>평원</td>
+<td>평원·모래·숲</td>
 <td><strong>4방향으로 붙은 집</strong>의 생산 골드 +25%(붙은 시장이 여럿이면 가장 높은 레벨 하나만, 연구 "수학" +20%와 더해서 곱한다)</td>
 </tr>
 <tr>
@@ -231,7 +262,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>25골드</td>
 <td>50</td>
 <td>연구: 낚시</td>
-<td><strong>물 위</strong>, 땅과 닿은 칸</td>
+<td><strong>해안</strong></td>
 <td>생산 틱마다 식량 (아래 "낚시터 생산량")</td>
 </tr>
 <tr>
@@ -239,7 +270,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>40골드</td>
 <td>70</td>
 <td>연구: 상업</td>
-<td><strong>물 위</strong>(땅과 닿은 <strong>열린 바다</strong> 칸), 맵에 1개만</td>
+<td><strong>해안</strong>(<strong>열린 바다</strong>와 이어진 칸), 맵에 1개만</td>
 <td>지은 지 2분 뒤부터 6분마다 거래 NPC 방문(5.6)</td>
 </tr>
 <tr>
@@ -247,7 +278,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>40골드</td>
 <td>60</td>
 <td>처음부터</td>
-<td>평원·모래</td>
+<td>평원·모래·숲</td>
 <td>생산 틱마다 <strong>연구수치 +3</strong> (5.4)</td>
 </tr>
 <tr>
@@ -255,7 +286,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>(건설 불가)</td>
 <td>120</td>
 <td><strong>진화 전용</strong>(도서관 레벨 3 + 연구: 천문학)</td>
-<td>평원</td>
+<td>도서관 자리</td>
 <td>생산 틱마다 <strong>연구수치 +6</strong> (천문학 보너스 +1 포함 +7) (5.4, 5.2.1)</td>
 </tr>
 <tr>
@@ -271,7 +302,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>40골드</td>
 <td>200</td>
 <td>연구: 궁술</td>
-<td>평원·모래</td>
+<td>평원·모래·숲·산</td>
 <td>빈 땅에 바로 짓는다. 사거리 안의 <strong>해적을 자동 공격</strong>(1초마다)</td>
 </tr>
 <tr>
@@ -293,16 +324,16 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </tbody>
 </table>
 <ul>
-<li>수입: 생산 틱마다 집·광산 골드 + 밭 식량 + 평원 칸마다 식량 +1. <strong>도시 영역 안의 것만</strong> 센다(5.3). 여기에 <strong>도시마다 기본 골드 +20</strong>이 더해진다(살아 있는 도시 수만큼, 건물이 없어도 받는다).</li>
-<li><strong>낚시터</strong>는 땅이 아니라 <strong>물 위</strong>에 짓는다(바다 칸, 4방향 중 땅과 닿은 칸). 배는 그 칸을 지나지 못한다. 상륙한 해적은 <strong>같은 섬의 육지 쪽</strong>(낚시터와 4방향으로 닿은 땅 칸)에서 낚시터를 공격할 수 있다. 낚시터와 닿은 땅이 없는 섬의 해적은 노리지 못한다.</li>
+<li>수입: 생산 틱마다 집·광산 골드 + 밭·낚시터 식량. <strong>도시 영역 안의 것만</strong> 센다(5.3). 여기에 <strong>도시마다 기본 골드 +20</strong>이 더해진다(살아 있는 도시 수만큼, 건물이 없어도 받는다).</li>
+<li><strong>낚시터</strong>는 땅이 아니라 <strong>물 위</strong>에 짓는다(해안 칸). 배는 그 칸을 지나지 못한다. 상륙한 해적은 <strong>같은 섬의 육지 쪽</strong>(낚시터와 4방향으로 닿은 땅 칸)에서 낚시터를 공격할 수 있다. 낚시터와 닿은 땅이 없는 섬의 해적은 노리지 못한다.</li>
 <li><strong>낚시터 생산량</strong>: 낚시터 칸에 4방향으로 닿은 바다에서 시작해 <strong>물길로 이어진 바다 칸 전체</strong>(거리 제한 없음)의 수 n을 센다(최대 40까지만 센다). 식량 = min(9, 3 + ⌊n/6⌋)이고, 레벨 2는 ×1.5, 레벨 3은 ×2(내림)이다. 물가가 넓을수록 많이 나온다. 바깥 바다와 이어진 곳은 곧 40칸을 넘어 식량 9가 되고, 섬 안에 갇힌 작은 호수는 호수 칸 수만큼만 센다(이어진 물이 없으면 식량 3).</li>
 <li><strong>열린 바다</strong>: 교역소는 낚시터처럼 <strong>물 위</strong>에 짓고, 그 물 칸이 <strong>맵 가장자리 바다와 이어져</strong> 있어야 한다. 섬 안에 갇힌 호수 위에는 지을 수 없다. 지형은 바뀌지 않으므로 지을 때만 검사한다.</li>
 <li>건물은 골드가 있는 만큼 언제든 지을 수 있다. <strong>건물을 하나 지으면 설치 모드가 끝난다</strong>(또 지으려면 버튼을 다시 누른다).</li>
-<li>항구는 바다에 인접해야 한다.</li>
+<li>항구는 물(해안)에 4방향으로 인접해야 한다(강은 물로 치지 않는다).</li>
 </ul>
 <h3 id="511">5.1.1 공사 시간</h3>
 <ul>
-<li><strong>건설·레벨업·진화는 모두 10초</strong>(게임 시간, 배속을 따른다, <code>BUILD_TIME</code>) 걸린다. 비용은 시작할 때 낸다. 여러 건물을 동시에 공사할 수 있다.</li>
+<li><strong>건설·레벨업·진화는 모두 10초</strong>(게임 시간, 배속을 따른다, <code>BUILD_TIME</code>) 걸린다. <strong>숲 칸</strong>의 건물은 2배인 20초다(<code>FOREST_BUILD_RATE</code>, 3장). 비용은 시작할 때 낸다. 여러 건물을 동시에 공사할 수 있다.</li>
 <li><strong>공사 중 표시</strong>: 건물 위에 "건설 n초"·"강화 n초"·"진화 n초" 글자가 뜬다. <strong>새로 짓는 건물</strong>은 진행도에 따라 공사 모델 3단계로 보인다: 0~33%는 1단계, 34~66%는 2단계, 67~99%는 3단계이고 끝나면 정상 모델이 된다. 공사 중에는 피해를 입어도 파손 모델 대신 공사 모델이다. <strong>레벨업</strong> 중에는 올라갈 레벨의 강화 모델(단계 없이 하나)이 공사 내내 보이고, 끝나면 새 레벨 모델이 된다. 진화는 지금 모델 그대로 둔다.</li>
 <li><strong>새로 짓는 건물</strong>: 칸을 차지하고 해적의 목표가 되지만(체력 가득) <strong>효과가 없다</strong>: 생산·연구수치·시장 보너스·방어탑 공격·병영 분대 생산이 없고, 항구 보트는 공사가 끝나야 뜨며, 교역소 NPC 일정은 공사가 끝난 때부터 센다.</li>
 <li><strong>레벨업·진화 중</strong>: 끝날 때까지 <strong>이전 레벨(진화 전 건물)의 효과</strong>를 그대로 낸다. 공사 중에는 다시 레벨업·진화할 수 없다.</li>
@@ -411,7 +442,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </tbody>
 </table>
 <ul>
-<li>건물 체력은 레벨 2에서 +50%, 레벨 3에서 +100%다. 모래 위 집의 골드는 레벨과 관계없이 ×1.5다(레벨 1 +15, 레벨 2 +24, 레벨 3 +36).</li>
+<li>건물 체력은 레벨 2에서 +50%, 레벨 3에서 +100%다. 모래 위 건물은 이 최종 체력의 절반이다(3장).</li>
 <li><strong>파괴된 건물은 복구되지 않는다</strong>(무너지면 "무너진 건물: 집"처럼 알림을 띄운다). 그 칸은 빈 땅이 되고, 다시 쓰려면 레벨 1로 새로 지어야 한다(레벨도 사라진다). 건물이 입은 <strong>피해(체력)는 저절로 회복되지 않고 골드를 써서 수리한다</strong>(5.2.2). 지는 순간 판이 끝난다. 병영이 무너져도 이미 나온 분대는 남는다(대기열은 환불).</li>
 </ul>
 <h3 id="521">5.2.1 건물 진화</h3>
@@ -486,7 +517,6 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </table>
 <ul>
 <li>기존 연구·건물 효과는 진화 건물에도 같이 적용된다: 농기구·풍차(밭 → 농장), 수학·시장 인접 보너스(집 → 저택), 천문학의 연구수치 +1(도서관 → 대학), 용광로·공학의 기존 효과.</li>
-<li>저택은 모래 위에서도 집처럼 골드 ×1.5를 받는다(5.1).</li>
 <li><strong>UI</strong>: 건물 패널의 레벨업 버튼이 기본 건물 레벨 3에서 "진화: 대학 (56골드)"로 바뀐다. 연구가 없으면 비활성이고 "천문학 연구 필요" 툴팁을 보여 준다. 건설 목록에는 진화 건물이 없고, 진화한 건물은 지도에서 모습이 바뀐다(대학은 모델, 나머지는 색이 다른 상자와 이름 글자).</li>
 </ul>
 <h3 id="522">5.2.2 파손과 수리</h3>
@@ -539,7 +569,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </table>
 <ul>
 <li>병영 병사는 단계가 아니라 <strong>건물 체력에 비례해</strong> 줄어든다: <strong>50% + 건물 체력 비율의 절반</strong>(체력 80%면 90%, 60%면 80%, 30%면 65%). 인원은 그대로이고, 분대가 완성될 때(충원은 충원할 때)의 병영 체력으로 정한다.</li>
-<li>교역소는 줄어드는 성능이 없다. 도시 영역의 평원 식량은 건물과 상관없어 그대로다.</li>
+<li>교역소는 줄어드는 성능이 없다.</li>
 <li><strong>수리</strong>: 언제든 골드를 써서 체력을 모두 회복한다. 비용은 누를 때 내고 <strong>5초에 걸쳐</strong> 체력이 찬다(<code>REPAIR_TIME</code>). <strong>반경 3칸 안에 적이 있으면</strong> 수리할 수 없고(<code>REPAIR_ENEMY_RANGE</code>), 수리 중 적이 다가와도 이어서 찬다.</li>
 <li>건물 수리비 = <strong>투자 골드(건설비 + 지금 레벨까지의 강화비) × 잃은 체력 비율 × 50%</strong>(올림). 진화 건물의 투자 골드는 진화 건물의 건설비(5.2.1 표)와 그 강화비다. 공학의 할인은 수리비에는 적용하지 않는다.</li>
 <li>도시 수리비 = <strong>50골드 × 잃은 체력 비율</strong>(올림). <strong>파손된 도시는 성능이 줄지 않는다</strong>(자동 공격·기본 골드·연구수치 그대로).</li>
@@ -555,7 +585,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>확장 모양</strong>: 칸을 더할 때 <strong>60%는 정사각형 우선</strong>, <strong>40%는 무작위</strong>다. 정사각형 우선은 영역의 외곽 사각형(bounding box) 안의 빈 칸을 먼저 채우고, 사각형이 다 차면 짧은 변(같으면 무작위 방향)을 한 줄 늘려 그 줄의 칸을 채운다(3x3 → 3x4 → 4x4 …). 무작위는 영역과 4방향으로 붙은 칸 중 무작위 하나다. 확률은 <code>balance.gd</code>(<code>TERRITORY_SQUARE_CHANCE</code>)에 둔다.</li>
 <li><strong>영역은 겹치지 않는다</strong>: 이미 다른 도시가 차지한 칸은 가져올 수 없다. 새 도시의 3x3도 이미 차지된 칸은 빼고 받고, 확장할 때도 다른 도시 칸은 후보에서 제외한다(<strong>먼저 차지한 쪽이 갖는다</strong>). 붙은 칸이 모두 막히면 그 레벨업의 영역 +1은 없다.</li>
 <li><strong>새 도시의 시작</strong>: 개척자로 세운 도시는 다른 도시의 레벨과 상관없이 <strong>레벨 1</strong>, 영역 3x3, 식량 누적 0에서 시작한다(0.2.13 전에는 살아 있는 도시 최고 레벨의 절반에서 시작했다).</li>
-<li><strong>영역 안에서만 건설과 생산</strong>이 된다. 영역 밖에는 건물을 지을 수 없고, 영역 밖에 있는 건물과 평원 칸은 골드·식량·연구수치를 내지 못한다. 병영·항구·방어탑의 군사 기능은 영역과 상관없이 그대로다.</li>
+<li><strong>영역 안에서만 건설과 생산</strong>이 된다. 영역 밖에는 건물을 지을 수 없고, 영역 밖에 있는 건물은 골드·식량·연구수치를 내지 못한다. 병영·항구·방어탑의 군사 기능은 영역과 상관없이 그대로다.</li>
 <li>도시가 파괴되면 <strong>그 도시의 영역이 사라진다</strong>. 영역 밖이 된 건물은 남지만 생산만 멈춘다.</li>
 <li><strong>표시</strong>: 영역의 바깥 경계를 노란 선으로 그린다. 도시 영역이 붙으면 합집합의 바깥만 그려서 <strong>경계가 하나로 이어진다</strong>(문명5처럼). 왼쪽 도시 목록에 도시마다 "도시 n Lv · 영역 n칸 · 식량 누적/다음 기준"을 한 줄씩 보여 주고, 누르면 카메라가 그 도시로 간다.</li>
 <li><strong>레벨업 바</strong>: 도시마다 도시 칸과 <strong>위 칸의 경계</strong>에(건물 사이 틈이라 모델을 가리지 않는다) 바(가로 0.95·세로 0.21, 글자도 그에 맞춘 크기, 숫자가 길어 바보다 넓어지면 글자를 줄여 바 안에 맞춘다)를 띄운다. 바와 글자는 <strong>항상 카메라를 향하는 판</strong>(빌보드)이고 건물에 가려지지 않는다. 바의 길이는 현재 레벨 기준에서 다음 레벨 기준까지의 진행도이고, 글자는 "Lv n · 남은 m"이다. 도시가 파괴되면 바도 사라진다.</li>
@@ -618,7 +648,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <td>2열 (2점)</td>
 <td>물레방아</td>
 <td>농기구</td>
-<td>평원 칸 식량 +1 → +1.5(합계를 내림)</td>
+<td>효과 없음(평원 식량 삭제로 없어짐, 연구 정리 때 다시 정함, 9.1). 공학·풍차의 선행이자 어촌 진화 해금</td>
 </tr>
 <tr>
 <td>2열 (2점)</td>
@@ -1012,12 +1042,14 @@ docs/          기획서 (.gdignore)
 - <strong>해상도</strong>: 세로 360픽셀은 일단 유지한다. 남은 것은 창 크기가 정수 배가 아닐 때(도트 크기가 들쭉날쭉해짐) 어떻게 할지다. 추천: 가장 가까운 정수 배로 줄이고 남는 곳은 검은 띠로 둔다.
 - <strong>외곽선 세기</strong>: <code>pixel_post.gdshader</code>의 <code>dark_amount</code>(0.6)가 모델에도 맞는지 모델이 더 늘어난 뒤 한 번에 다시 본다.</p>
 <p><strong>연구·유물 (M8)</strong>
+- <strong>물레방아 효과</strong>: 평원 식량 삭제로 효과가 없어졌다(지형 개편). 연구를 다시 정리할 때 새 효과를 정한다.
 - <strong>유물 가격</strong>: 추천 골드 80 고정, 같은 방문에서 구매는 1번.
 - <strong>유물 종류와 수치</strong>: 추천 8~10종(골드 생산 +, 병사 능력 +, 도시 체력 +, 방어탑 사거리 +, 식량 +, 연구수치 + 등), 효과 세기는 작게(5~10%).
 - <strong>중복·획득 방식</strong>: 추천 이미 가진 유물은 다시 나오지 않고(전부 가지면 구매 불가), 구매 즉시 무작위로 결정해 알려 준다.</p>
 <h3 id="92-r6">9.2 R6에서 할 일 (순서 제안)</h3>
 <ol>
 <li><strong>밸런스 시뮬레이션</strong>: <code>tests/</code>에 시간대별 곡선(웨이브별 적 전투력·분대 수·골드·식량·연구수치 분당 수입)을 표로 뽑는 점검을 추가하고, 어긋나는 수치만 <code>balance.gd</code>에서 조정한다. 마지막에 직접 한 판을 처음부터 끝까지 돌려 느낌을 확인한다.</li>
+<li><strong>평원 식량 삭제(지형 개편)</strong>: 식량이 밭·낚시터에서만 나와 도시 레벨업과 분대·개척자 생산이 느려진다. 도시 레벨 식량 기준과 밭 수치를 함께 본다</li>
 <li>10초 틱으로 옮긴 생산 수치 대비 건설·레벨업·분대·개척자 비용, 도시 레벨 식량 기준</li>
 <li>웨이브 간격(첫 1분, 1분), 적 예산, 도시 배율 0.15, 분대 상한(3 + 도시)</li>
 <li>도시 자동 공격을 없앤 뒤(0.2.02) 경비병 2명 vs 해적 3명 승률이 약 80% → 70%로 내려갔다(<code>tests/m3_check.gd</code>의 기준은 50%로 낮춰 둠). 초반 1분 방어가 충분한지</li>
@@ -1033,7 +1065,7 @@ docs/          기획서 (.gdignore)
 </ol>
 <h3 id="93">9.3 알아 둘 것</h3>
 <ul>
-<li>테스트와 화면 확인 방법은 <code>CLAUDE.md</code>의 "실행과 테스트"에 있다. R1~R5 점검은 <code>tests/r1_check.gd</code>(맵 생성·시작 자리·배율), <code>tests/r1_flow.gd</code>(개척자 시작·카메라·경비병), <code>tests/r2_flow.gd</code>(실시간 루프), <code>tests/r3_check.gd</code>(분대 생산·번호·상한·충원)와 <code>tests/r3_flow.gd</code>(분대 줄·숫자키·병영 패널), <code>tests/r4_check.gd</code>(개척자 비용·정착 조건·생산)와 <code>tests/r4_flow.gd</code>(개척자 고르기·이동·도시 세우기·도시 목록), <code>tests/r5_check.gd</code>(목표 도시·가장자리 출발·안개·유적지)와 <code>tests/r5_flow.gd</code>(안개·유적지 보상·적 숨김·예고 방향·미니맵), <code>tests/r6_check.gd</code>(자동 공격 5칸·이동 명령 칸 가운데 도착)다. 남은 옛 점검은 테스트용 작은 섬을 <code>Field.place</code>로 깐다(<code>Piece</code>는 이제 지형 상수와 이 용도만 남았다). 라운드제를 전제로 했던 옛 점검은 실시간 구조(<code>setup</code> + <code>launch_wave</code>, <code>call_wave</code>·<code>advance</code>, 남은 적 0이면 웨이브를 막은 것)로 다시 썼다. <code>tests/screenshot.gd</code>의 모드는 start·menu·npc·defense·prep·city(없으면 전투)이다.</li>
+<li>테스트와 화면 확인 방법은 <code>CLAUDE.md</code>의 "실행과 테스트"에 있다. R1~R5 점검은 <code>tests/r1_check.gd</code>(맵 생성·시작 자리·배율), <code>tests/r1_flow.gd</code>(개척자 시작·카메라·경비병), <code>tests/r2_flow.gd</code>(실시간 루프), <code>tests/r3_check.gd</code>(분대 생산·번호·상한·충원)와 <code>tests/r3_flow.gd</code>(분대 줄·숫자키·병영 패널), <code>tests/r4_check.gd</code>(개척자 비용·정착 조건·생산)와 <code>tests/r4_flow.gd</code>(개척자 고르기·이동·도시 세우기·도시 목록), <code>tests/r5_check.gd</code>(목표 도시·가장자리 출발·안개·유적지)와 <code>tests/r5_flow.gd</code>(안개·유적지 보상·적 숨김·예고 방향·미니맵), <code>tests/r6_check.gd</code>(자동 공격 5칸·이동 명령 칸 가운데 도착), <code>tests/terrain_check.gd</code>(사막 지대·강·해안·모래 체력·숲 공사)다. 남은 옛 점검은 테스트용 작은 섬을 <code>Field.place</code>로 깐다(<code>Piece</code>는 이제 지형 상수와 이 용도만 남았다). 라운드제를 전제로 했던 옛 점검은 실시간 구조(<code>setup</code> + <code>launch_wave</code>, <code>call_wave</code>·<code>advance</code>, 남은 적 0이면 웨이브를 막은 것)로 다시 썼다. <code>tests/screenshot.gd</code>의 모드는 start·menu·npc·defense·prep·city(없으면 전투)이다.</li>
 <li><strong>구조</strong>: 시간은 처음부터 끝까지 흐른다(전투 시뮬레이션 <code>Battle</code>이 첫 도시를 세울 때 만들어져 판 내내 돈다). 분대(<code>Battle.squads</code>, 병사의 <code>squad</code> 번호)와 병영 대기열(<code>Battle.queues</code>)도 <code>Battle</code>이 관리한다. 개척자(<code>U_SETTLER</code>)는 병사 목록(<code>Battle.soldiers</code>)에 들어 있어 보트·해적 목표를 병사와 같이 쓰고, 분대 번호는 0이다. 개척자 생산은 <code>Battle.settler_jobs</code>가 관리한다.</li>
 <li>실시간 흐름 점검은 <code>tests/r2_flow.gd</code>다(공사 10초 포함). 다른 흐름 점검은 <code>tests/instant.gd</code>로 건설·강화 공사를 바로 끝낸다. 게임 시간은 <code>main.advance(초)</code>로 흘려 볼 수 있다.</li>
 <li>무작위에 영향을 받아 한 번씩 실패한 적이 있는 점검이 셋 있었다(<code>m14_flow.gd</code>, <code>m3_check.gd</code>, <code>m9_flow.gd</code>). 개편 때 지우거나 고치면서 시드를 고정한다.</li>
@@ -1454,6 +1486,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.17</td>
 <td>2026-12-01</td>
 <td><strong>이동 명령 도착, 자동 공격 범위</strong><br>- 이동 명령을 받으면 클릭한 칸 가운데까지 걸어간다(전에는 0.6칸 안이면 도착으로 쳐 옆 칸이나 칸 가장자리에서 멈췄다)<br>- 명령 없는 병사는 자기 주변 5칸 안의 적만 자동 공격한다. 수비 반경·지원 범위, 해적선이 다 온 뒤 섬 전체 추격, 명령 없이 다른 섬으로 건너가기 삭제</td>
+</tr>
+<tr>
+<td>0.2.18</td>
+<td>2026-12-01</td>
+<td><strong>지형 개편: 강·해안·사막 지대</strong><br>- 지형 7종(평원·모래·숲·산·강·해안·바다). 평원 칸 식량 +1과 모래 위 집·저택 골드 ×1.5 삭제(물레방아는 효과 없음, 어촌 해금만)<br>- 모래: 건물·도시 최대 체력 ×0.5, 밭(농장)만 못 짓고 병영·시장·대학도 지을 수 있다. 숲: 땅 건물 전부, 건설·레벨업·진화 20초<br>- 사막 지대(노이즈 상위 15%의 평원·숲 → 모래, 유적지 후보), 산에서 4방향 직선으로 물까지 흐르는 강 4개(4~20칸, 이동 ×0.4, 건설 불가, 평원 블록 위 폭 0.5 물띠)<br>- 땅과 닿은 물은 연한 해안색(화면·미니맵). <code>tests/terrain_check.gd</code> 추가</td>
 </tr>
 </tbody>
 </table></main></body></html>

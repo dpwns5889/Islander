@@ -21,9 +21,9 @@ func _initialize() -> void:
 	fails += _check(kinds.has(Piece.PLAINS) and kinds.has(Piece.SAND) and kinds.has(Piece.FOREST) and kinds.has(Piece.MOUNTAIN), "평원·모래·숲·산이 모두 있다 %s" % kinds)
 	var shore_ok: bool = true
 	for c: Vector2i in f.cells:
-		if f.sea_neighbor(c).x != -999 and f.cells[c] != Piece.SAND:
+		if f.sea_neighbor(c).x != -999 and f.cells[c] != Piece.SAND and f.cells[c] != Piece.RIVER: # 강 하구는 강으로 남는다
 			shore_ok = false
-	fails += _check(shore_ok, "바다와 닿은 땅은 모래")
+	fails += _check(shore_ok, "바다와 닿은 땅은 모래(강 하구 제외)")
 	var small: int = 0
 	for comp: Array in f._components(func(c: Vector2i) -> bool: return f.cells.has(c)):
 		if comp.size() < Balance.MAP_MIN_ISLAND:
