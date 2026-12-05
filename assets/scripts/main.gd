@@ -1676,11 +1676,12 @@ func _refresh_hud() -> void:
 			upgrade_effect.text += "\n⚠ 물가가 막혀 NPC가 오지 못합니다"
 		if bid == Balance.FISHERY or bid == Balance.FISH_VILLAGE: # 이 낚시터의 실제 생산량
 			upgrade_effect.text = "식량 +%d (이어진 물가 %d칸)" % [field.fishing_food(selected_cell), field.fishing_cells(selected_cell)]
+		var off: bool # 버튼 끄기는 끝에서 한 번만 정한다: 갱신 중 잠깐이라도 껐다 켜면 누르고 있던 클릭이 사라진다
 		if field.can_upgrade(selected_cell):
 			var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(bid, lv + 1))
 			upgrade_button.text = "레벨 %d로 강화 %dG" % [lv + 1, cost]
 			upgrade_button.tooltip_text = "다음 레벨: " + Balance.effect_text(bid, lv + 1)
-			upgrade_button.disabled = GameState.gold < cost or _upgrade_locked(selected_cell)
+			off = GameState.gold < cost or _upgrade_locked(selected_cell)
 			if _upgrade_locked(selected_cell):
 				upgrade_button.tooltip_text = "필요 연구: " + Balance.TECHS[_upgrade_need(selected_cell)]["name"]
 		elif Balance.evolve_to(bid) > 0: # 레벨 3 기본 건물: 진화 (기획서 5.2.1)
@@ -1688,22 +1689,23 @@ func _refresh_hud() -> void:
 			var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to))
 			upgrade_button.text = "진화: %s %dG" % [Balance.BUILDINGS[to]["name"], ecost]
 			upgrade_button.tooltip_text = "진화 후 레벨 1: " + Balance.effect_text(to, 1)
-			upgrade_button.disabled = GameState.gold < ecost or not _can_evolve(selected_cell)
+			off = GameState.gold < ecost or not _can_evolve(selected_cell)
 			if not _can_evolve(selected_cell):
 				upgrade_button.tooltip_text = "필요 연구: " + Balance.TECHS[Balance.BUILDINGS[to]["tech"]]["name"]
 		else:
 			upgrade_button.text = "최고 레벨"
-			upgrade_button.disabled = true
+			off = true
 		if field.hp_ratio(selected_cell) < 1.0:
 			upgrade_effect.text += "\n" + _damage_text(selected_cell)
-			upgrade_button.disabled = true
+			off = true
 			upgrade_button.tooltip_text = "수리해야 강화·진화할 수 있습니다"
 		if field.jobs.has(selected_cell): # 공사 중: 남은 시간과 취소 (기획서 5.1.1)
 			var job: Dictionary = field.jobs[selected_cell]
 			upgrade_effect.text += "\n%s 중 %d초" % [Field.JOB_NAMES[job["kind"]], ceili(job["left"])]
 			upgrade_button.text = "공사 취소 (%dG 환불)" % job["cost"]
-			upgrade_button.disabled = false
+			off = false
 			upgrade_button.tooltip_text = ""
+		upgrade_button.disabled = off
 	_refresh_squads()
 	var s: String
 	if field.hqs.is_empty() and build_id == 0: # 첫 도시 전 안내 (기획서 2장)

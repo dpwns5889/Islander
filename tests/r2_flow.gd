@@ -106,8 +106,24 @@ func _initialize() -> void:
 	main.select_building(new_house)
 	main._refresh_hud()
 	fails += _check("공사 취소" in main.upgrade_button.text and "건설 중 10초" in main.upgrade_effect.text, "패널: 남은 시간과 공사 취소 (%s / %s)" % [main.upgrade_button.text, main.upgrade_effect.text])
+	gs.gold = 0 # 골드가 없으면 강화 갈래가 버튼을 끄려 한다
 	var g1: int = gs.gold
-	fails += _check(main.upgrade_selected() and not f.buildings.has(new_house) and gs.gold == g1 + int(Balance.BUILDINGS[Balance.HOUSE]["cost"]), "취소하면 집이 사라지고 전액 환불")
+	await process_frame # 패널이 건물 위로 자리를 잡는다
+	# 실제 마우스로 누른 채 HUD가 갱신돼도(0.1초마다) 클릭이 사라지지 않는다
+	var at: Vector2 = root.get_final_transform() * main.upgrade_button.get_global_rect().get_center()
+	var mv: InputEventMouseMotion = InputEventMouseMotion.new()
+	mv.position = at
+	root.push_input(mv)
+	for down: bool in [true, false]:
+		var e: InputEventMouseButton = InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		root.push_input(e)
+		if down:
+			main._refresh_hud()
+	fails += _check(not f.buildings.has(new_house) and gs.gold == g1 + int(Balance.BUILDINGS[Balance.HOUSE]["cost"]), "공사 취소 버튼을 누르면(누르는 동안 HUD 갱신) 집이 사라지고 전액 환불")
+	gs.gold = 1000
 	main.set_build(Balance.HOUSE)
 	main.try_build(new_house)
 	var mesh_of: Callable = func(path: String) -> Mesh: return Toon.model(path)["mesh"]
