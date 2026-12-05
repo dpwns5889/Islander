@@ -1578,9 +1578,8 @@ func _refresh_hud() -> void:
 	for id in build_buttons:
 		var bb: Button = build_buttons[id]
 		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1, GameState.researched)]
-		var need: String = Balance.BUILDINGS[id].get("tech", "")
-		bb.tooltip_text = "" if _unlocked(id) or need == "" or GameState.has_tech(need) else "필요 연구: " + Balance.TECHS[need]["name"]
-		bb.disabled = not _unlocked(id) or GameState.gold < _cost_of(id)
+		bb.visible = _unlocked(id) # 해금되지 않은 건물은 목록에 보이지 않는다 (기획서 7.2)
+		bb.disabled = GameState.gold < _cost_of(id)
 	trade_button.visible = npc_present
 	trade_button.text = "교역 NPC 방문! (남은 %d초)" % ceili(maxf(npc_leave_time - game_time, 0.0))
 	for tid in trade_buttons:

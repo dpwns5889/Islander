@@ -22,11 +22,11 @@ func _initialize() -> void:
 			break
 	# 방어탑은 연구(궁술) 전에는 못 짓는다
 	main.set_build(Balance.TOWER)
-	fails += _check(not main._build_ok(wall) and main.build_buttons[Balance.TOWER].disabled, "궁술 전에는 방어탑 잠김")
+	fails += _check(not main._build_ok(wall) and not main.build_buttons[Balance.TOWER].visible, "궁술 전에는 방어탑이 목록에 없다")
 	gs.research_points = 5
 	fails += _check(main.research("settlement") and main.research("toolmaking") and main.research("archery"), "궁술 연구")
 	main._refresh_hud()
-	fails += _check(not main.build_buttons[Balance.TOWER].disabled, "궁술 뒤에는 방어탑 해금")
+	fails += _check(main.build_buttons[Balance.TOWER].visible and not main.build_buttons[Balance.TOWER].disabled, "궁술 뒤에는 방어탑이 보이고 누를 수 있다")
 	main.set_build(Balance.TOWER)
 	fails += _check(Instant.build(main, wall) and main.field.buildings[wall] == Balance.TOWER and gs.gold == 960, "방어탑 40골드, 빈 땅에 바로 설치")
 	main.select_building(wall)
