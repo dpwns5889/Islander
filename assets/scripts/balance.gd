@@ -33,16 +33,16 @@ const BUILDINGS: Dictionary = {
 	FISHERY: {"name": "낚시터", "cost": 25, "hp": 30, "sand": true, "sea": false, "tech": "fishing", "on_water": true, "evolves_to": FISH_VILLAGE, "model": "fishery", "color": Color(0.2, 0.65, 0.75)},
 	TRADING_POST: {"name": "교역소", "cost": 40, "hp": 40, "tech": "commerce", "sand": true, "sea": false, "on_water": true, "open_sea": true, "unique": true, "color": Color(0.7, 0.35, 0.75)},
 	LIBRARY: {"name": "도서관", "cost": 40, "hp": 40, "sand": true, "sea": false, "evolves_to": LAB, "model": "library", "color": Color(0.55, 0.35, 0.65)},
-	LAB: {"name": "대학", "cost": 80, "hp": 80, "tech": "astronomy", "sand": true, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
+	LAB: {"name": "대학", "cost": 80, "hp": 80, "tech": "education", "sand": true, "sea": false, "model": "university", "color": Color(0.25, 0.7, 0.6)},
 	MINE: {"name": "광산", "cost": 60, "hp": 60, "tech": "mining", "sand": false, "sea": false, "mountain_only": true, "evolves_to": SMELTER, "model": "mine", "color": Color(0.5, 0.45, 0.4)},
 	SHOOTING_RANGE: {"name": "사격장", "cost": 30, "hp": 60, "tech": "archery", "sand": false, "sea": false, "model": "archery_range", "color": Color(0.3, 0.5, 0.35)},
 	OBSERVATORY: {"name": "천문대", "cost": 60, "hp": 60, "tech": "astronomy", "sand": false, "sea": false, "mountain_only": true, "model": "observatory", "color": Color(0.3, 0.3, 0.6)},
 	TOWER: {"name": "방어탑", "cost": 40, "hp": 100, "tech": "archery", "sand": true, "sea": false, "evolves_to": FORTRESS, "model": "defense_tower", "color": Color(0.35, 0.4, 0.55)},
 	MANSION: {"name": "저택", "cost": 40, "hp": 60, "tech": "currency", "sand": true, "sea": false, "color": Color(0.85, 0.6, 0.3)},
-	FARMSTEAD: {"name": "농장", "cost": 50, "hp": 60, "tech": "windmill", "sand": false, "sea": false, "color": Color(0.5, 0.75, 0.25)},
-	FISH_VILLAGE: {"name": "어촌", "cost": 50, "hp": 60, "tech": "waterwheel", "sand": true, "sea": false, "on_water": true, "color": Color(0.1, 0.45, 0.7)},
+	FARMSTEAD: {"name": "농장", "cost": 50, "hp": 60, "tech": "crop_rotation", "sand": false, "sea": false, "color": Color(0.5, 0.75, 0.25)},
+	FISH_VILLAGE: {"name": "어촌", "cost": 50, "hp": 60, "tech": "compass", "sand": true, "sea": false, "on_water": true, "color": Color(0.1, 0.45, 0.7)},
 	SMELTER: {"name": "제련소", "cost": 120, "hp": 120, "tech": "furnace", "sand": false, "sea": false, "mountain_only": true, "color": Color(0.7, 0.4, 0.3)},
-	FORTRESS: {"name": "요새", "cost": 80, "hp": 200, "tech": "engineering", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
+	FORTRESS: {"name": "요새", "cost": 80, "hp": 200, "tech": "siege", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
 }
 
 ## 건설 메뉴 카테고리 (아래에서 위로 펼쳐지는 드롭다운). 진화 건물은 목록에 없고 진화로만 얻는다 (기획서 5.2.1, 7.2)
@@ -141,7 +141,6 @@ const RUIN_RP_CHANCE: float = 0.3 ## 연구포인트 +1을 줄 확률 (나머지
 const FOG_COLOR: Color = Color(0.2, 0.22, 0.28) ## 밝히지 않은 칸
 const MINIMAP_SIZE: float = 200.0 ## 미니맵 한 변(논리 픽셀)
 const SQUAD_DOUBLE_TAP: float = 0.4 ## 숫자키를 이 시간(초) 안에 두 번 누르면 카메라가 분대로 간다
-const LV3_TECH: String = "ironwork" ## 병영·사격장 레벨 3 강화에 필요한 연구
 ## 실시간 진행 (기획서 2장). 모두 게임 시간(초)이라 배속을 따른다
 const PRODUCTION_TICK: float = 10.0 ## 이 간격마다 골드·식량·연구수치를 받는다
 const WAVE_FIRST_DELAY: float = 60.0 ## 첫 웨이브가 오기까지
@@ -290,23 +289,75 @@ const HQ_RESEARCH: int = 1 ## 살아 있는 본부마다 정산 때 받는 연�
 ## 연구 (테크트리, 문명5식): 4열 14개. 비용은 max(1, 열 번호)점이고 선행 연구를 모두 마쳐야 한다 (기획서 5.4)
 ## col: 열(0~3), row: 화면의 줄, pre: 선행 연구 목록
 const TECHS: Dictionary = {
-	"toolmaking": {"name": "도구", "desc": "웨이브 정산 식량 +2", "col": 0, "row": 2, "pre": []},
-	"fishing": {"name": "낚시", "desc": "낚시터 해금", "col": 1, "row": 1, "pre": ["toolmaking"]},
-	"tools": {"name": "농기구", "desc": "밭 식량 +30%", "col": 1, "row": 0, "pre": ["toolmaking"]},
-	"mining": {"name": "채광", "desc": "광산 해금", "col": 1, "row": 2, "pre": ["toolmaking"]},
-	"archery": {"name": "궁술", "desc": "사격장·방어탑 해금", "col": 1, "row": 3, "pre": ["toolmaking"]},
-	"waterwheel": {"name": "물레방아", "desc": "어촌 해금 (효과는 연구 정리 때 다시 정함)", "col": 2, "row": 0, "pre": ["tools"]},
-	"ironwork": {"name": "철기 제작", "desc": "병영·사격장 레벨 3 해금", "col": 2, "row": 2, "pre": ["mining"]},
-	"engineering": {"name": "공학", "desc": "건물 레벨업·진화 비용 -20%, 요새 해금", "col": 3, "row": 0, "pre": ["waterwheel"]},
-	"windmill": {"name": "풍차", "desc": "밭 식량 +50%, 농장 해금", "col": 3, "row": 1, "pre": ["waterwheel"]},
-	"furnace": {"name": "용광로", "desc": "모든 병사 체력·공격 +20%, 제련소 해금", "col": 3, "row": 3, "pre": ["archery", "ironwork"]},
-	"math": {"name": "수학", "desc": "시장 해금, 집 골드 +20%", "col": 0, "row": 5, "pre": []},
-	"astronomy": {"name": "천문학", "desc": "천문대·대학 해금, 도서관·대학 연구수치 +1", "col": 2, "row": 4, "pre": ["math"]},
-	"currency": {"name": "화폐", "desc": "웨이브 정산 골드 +20%, 저택 해금", "col": 2, "row": 5, "pre": ["math"]},
-	"commerce": {"name": "상업", "desc": "교역소 해금", "col": 3, "row": 5, "pre": ["currency"]},
+	"settlement": {"name": "정착", "desc": "집 레벨 2", "col": 0, "row": 5, "pre": []},
+	"toolmaking": {"name": "도구", "desc": "생산 틱 식량 +2", "col": 1, "row": 0, "pre": ["settlement"]},
+	"tools": {"name": "농기구", "desc": "밭·농장 식량 +30%", "col": 2, "row": 0, "pre": ["toolmaking"]},
+	"irrigation": {"name": "관개", "desc": "밭 레벨 2", "col": 3, "row": 0, "pre": ["tools"]},
+	"waterwheel": {"name": "물레방아", "desc": "밭 레벨 3", "col": 4, "row": 0, "pre": ["irrigation"]},
+	"crop_rotation": {"name": "윤작", "desc": "농장 진화", "col": 5, "row": 0, "pre": ["waterwheel"]},
+	"windmill": {"name": "풍차", "desc": "밭·농장 식량 +50%", "col": 6, "row": 0, "pre": ["crop_rotation"]},
+	"mining": {"name": "채광", "desc": "광산 해금", "col": 2, "row": 2, "pre": ["toolmaking"]},
+	"archery": {"name": "궁술", "desc": "방어탑·원거리 분대 해금", "col": 2, "row": 3, "pre": ["toolmaking"]},
+	"bronze": {"name": "청동 주조", "desc": "대장간 해금, 병영 레벨 2", "col": 3, "row": 2, "pre": ["mining"]},
+	"ironwork": {"name": "철기 제작", "desc": "병영·광산 레벨 3", "col": 4, "row": 2, "pre": ["bronze"]},
+	"armor": {"name": "갑옷 제작", "desc": "모든 병사 체력 +20%", "col": 5, "row": 2, "pre": ["ironwork"]},
+	"furnace": {"name": "용광로", "desc": "제련소 진화, 모든 병사 공격 +20%", "col": 5, "row": 3, "pre": ["archery", "ironwork"]},
+	"drill": {"name": "군사 훈련", "desc": "분대 상한 +1", "col": 6, "row": 2, "pre": ["armor"]},
+	"math": {"name": "수학", "desc": "시장 해금, 집 골드 +20%", "col": 1, "row": 4, "pre": ["settlement"]},
+	"measures": {"name": "도량형", "desc": "집 레벨 3, 시장 레벨 2", "col": 2, "row": 4, "pre": ["math"]},
+	"currency": {"name": "화폐", "desc": "저택 진화, 생산 골드 +20%", "col": 3, "row": 4, "pre": ["measures"]},
+	"commerce": {"name": "상업", "desc": "교역소 해금, 시장 레벨 3", "col": 4, "row": 4, "pre": ["currency"]},
+	"banking": {"name": "은행", "desc": "교역소 레벨 2, 생산 골드 +15%", "col": 5, "row": 4, "pre": ["commerce"]},
+	"guilds": {"name": "길드", "desc": "교역소 레벨 3, 건설비 -15%", "col": 6, "row": 4, "pre": ["banking", "construction"]},
+	"writing": {"name": "문자", "desc": "도서관 레벨 2", "col": 1, "row": 6, "pre": ["settlement"]},
+	"philosophy": {"name": "철학", "desc": "도서관 레벨 3, 도시마다 연구수치 +1", "col": 2, "row": 6, "pre": ["writing"]},
+	"astronomy": {"name": "천문학", "desc": "천문대 해금, 도서관·대학 연구수치 +1", "col": 3, "row": 6, "pre": ["math", "philosophy"]},
+	"medicine": {"name": "의학", "desc": "충원 비용 -30%", "col": 3, "row": 7, "pre": ["philosophy"]},
+	"education": {"name": "교육", "desc": "대학 진화, 천문대 레벨 2", "col": 4, "row": 6, "pre": ["astronomy"]},
+	"printing": {"name": "인쇄술", "desc": "천문대 레벨 3, 과학 건물 연구수치 +30%", "col": 5, "row": 6, "pre": ["education"]},
+	"fishing": {"name": "낚시", "desc": "낚시터 해금", "col": 2, "row": 8, "pre": ["toolmaking"]},
+	"shipbuilding": {"name": "조선", "desc": "조선소 해금, 낚시터·항구 레벨 2", "col": 3, "row": 8, "pre": ["fishing", "masonry"]},
+	"navigation": {"name": "항해술", "desc": "낚시터·항구 레벨 3, 보트 속도 +25%, 교역 NPC +30초", "col": 4, "row": 8, "pre": ["shipbuilding"]},
+	"ramming": {"name": "충각", "desc": "전함 공격 +25%", "col": 4, "row": 9, "pre": ["shipbuilding"]},
+	"compass": {"name": "나침반", "desc": "등대 해금, 어촌 진화", "col": 5, "row": 8, "pre": ["navigation", "astronomy"]},
+	"cartography": {"name": "지도 제작", "desc": "유닛 시야 +1칸, 남은 유적지를 미니맵에 표시", "col": 6, "row": 8, "pre": ["compass"]},
+	"masonry": {"name": "석공", "desc": "광산 레벨 2, 건물·도시 최대 체력 +10%", "col": 1, "row": 10, "pre": ["settlement"]},
+	"construction": {"name": "건축", "desc": "건설·레벨업·진화 시간 -20%", "col": 2, "row": 10, "pre": ["masonry"]},
+	"fortification": {"name": "축성", "desc": "방어탑 레벨 2", "col": 3, "row": 10, "pre": ["construction", "archery"]},
+	"engineering": {"name": "공학", "desc": "방어탑 레벨 3, 레벨업·진화 비용 -20%", "col": 5, "row": 10, "pre": ["fortification", "waterwheel"]},
+	"siege": {"name": "공성 기계", "desc": "요새 진화, 방어탑·요새 공격 +25%", "col": 6, "row": 10, "pre": ["engineering"]},
+	"arch": {"name": "아치 구조", "desc": "수리비 -30%", "col": 6, "row": 11, "pre": ["engineering"]},
 }
-const TECH_COLS: int = 4
-const TECH_ROWS: int = 6
+const TECH_COLS: int = 7
+const TECH_ROWS: int = 12
+## 기본 건물의 레벨 2·3을 여는 연구 [레벨 2, 레벨 3]. 없는 건물(진화 건물 등)은 연구 없이 올린다 (기획서 5.2)
+const LEVEL_TECHS: Dictionary = {
+	HOUSE: ["settlement", "measures"], FARM: ["irrigation", "waterwheel"], FISHERY: ["shipbuilding", "navigation"],
+	MINE: ["masonry", "ironwork"], BARRACKS: ["bronze", "ironwork"], SHOOTING_RANGE: ["bronze", "ironwork"],
+	MARKET: ["measures", "commerce"], TRADING_POST: ["banking", "guilds"], LIBRARY: ["writing", "philosophy"],
+	OBSERVATORY: ["education", "printing"], TOWER: ["fortification", "engineering"], PORT: ["shipbuilding", "navigation"],
+}
+## 연구 효과 수치 (기획서 5.4)
+const ARMOR_HP_MULT: float = 1.2 ## 갑옷 제작: 병사 체력
+const FURNACE_ATK_MULT: float = 1.2 ## 용광로: 병사 공격
+const DRILL_SQUAD_CAP: int = 1 ## 군사 훈련: 분대 상한 +1
+const BANKING_GOLD: float = 0.15 ## 은행: 생산 골드 +15% (화폐 +20%와 더한다)
+const GUILD_BUILD_DISCOUNT: float = 0.15 ## 길드: 건설비 -15% (반올림)
+const PHILOSOPHY_RESEARCH: int = 1 ## 철학: 도시마다 생산 틱 연구수치 +1 더
+const MEDICINE_REINFORCE_MULT: float = 0.7 ## 의학: 충원 비용 ×0.7 (올림)
+const PRINTING_SCIENCE_MULT: float = 1.3 ## 인쇄술: 과학 건물 연구수치 합계 ×1.3
+const NAVIGATION_BOAT_SPEED: float = 1.25 ## 항해술: 보트 이동속도
+const NAVIGATION_TRADE_STAY: float = 30.0 ## 항해술: 교역 NPC 머무는 시간 +30초
+const CARTOGRAPHY_VISION: float = 1.0 ## 지도 제작: 유닛 시야 +1칸
+const MASONRY_HP_MULT: float = 1.1 ## 석공: 건물·도시 최대 체력
+const CONSTRUCTION_TIME_MULT: float = 0.8 ## 건축: 공사 시간
+const SIEGE_TOWER_ATK_MULT: float = 1.25 ## 공성 기계: 방어탑·요새 공격
+const ARCH_REPAIR_MULT: float = 0.7 ## 아치 구조: 수리비
+
+
+## 건물 id를 to_level로 올리는 데 필요한 연구, 없으면 "" (기획서 5.2)
+static func level_tech(id: int, to_level: int) -> String:
+	return LEVEL_TECHS[id][to_level - 2] if LEVEL_TECHS.has(id) and to_level >= 2 else ""
 
 
 ## 연구수치로 이미 포인트를 gained개 얻었을 때 다음 포인트에 필요한 연구수치 (기획서 5.4)

@@ -24,12 +24,13 @@ func _initialize() -> void:
 	main.set_build(Balance.TOWER)
 	fails += _check(not main._build_ok(wall) and main.build_buttons[Balance.TOWER].disabled, "궁술 전에는 방어탑 잠김")
 	gs.research_points = 5
-	fails += _check(main.research("toolmaking") and main.research("archery"), "궁술 연구")
+	fails += _check(main.research("settlement") and main.research("toolmaking") and main.research("archery"), "궁술 연구")
 	main._refresh_hud()
 	fails += _check(not main.build_buttons[Balance.TOWER].disabled, "궁술 뒤에는 방어탑 해금")
 	main.set_build(Balance.TOWER)
 	fails += _check(Instant.build(main, wall) and main.field.buildings[wall] == Balance.TOWER and gs.gold == 960, "방어탑 40골드, 빈 땅에 바로 설치")
 	main.select_building(wall)
+	gs.researched["fortification"] = true # 방어탑 레벨 2 (기획서 5.2)
 	fails += _check(Instant.upgrade(main) and main.field.levels[wall] == 2 and "공격 6" in main.upgrade_effect.text, "방어탑 레벨 2: " + main.upgrade_effect.text)
 	# 적 예고: 종류별 인원과 새 적 안내
 	gs.wave = 5

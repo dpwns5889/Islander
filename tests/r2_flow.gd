@@ -19,6 +19,8 @@ func _initialize() -> void:
 	main.advance(10.0)
 	fails += _check(is_equal_approx(main.game_time, 10.0) and is_equal_approx(main.wave_timer, Balance.WAVE_FIRST_DELAY - 10.0) and gs.gold == gold_start, "도시 전에도 시간이 흐르고 웨이브 타이머가 줄지만 생산은 없다")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(f))
+	for t: String in ["settlement"]: # 강화 잠금 연구 (기획서 5.2)
+		gs.researched[t] = true
 	# 생산 틱
 	var g0: int = gs.gold
 	var inc: Vector2i = f.income(gs.researched)

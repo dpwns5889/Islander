@@ -81,6 +81,8 @@ func add_port(c: Vector2i) -> void:
 	b.home_port = c
 	b.home_sea = home
 	b.speed *= Balance.BOAT_SPEED_LV[field.levels[c] - 1]
+	if gs.has_tech("navigation"): # 항해술 (기획서 5.4)
+		b.speed *= Balance.NAVIGATION_BOAT_SPEED
 	if gs.has_relic("compass"): # 항해 나침반 (기획서 5.7)
 		b.speed *= Balance.RELIC_SPEED_MULT
 
@@ -124,7 +126,7 @@ func clear_enemies() -> void:
 
 ## 분대 수 상한과 지금 분대 수(대기열 포함) (기획서 6장)
 func squad_cap() -> int:
-	return Balance.squad_cap(field.hqs.size())
+	return mini(Balance.SQUAD_CAP_MAX, Balance.squad_cap(field.hqs.size()) + (Balance.DRILL_SQUAD_CAP if gs.has_tech("drill") else 0)) # 군사 훈련 (기획서 5.4)
 
 
 func squad_count() -> int:
@@ -261,7 +263,8 @@ func reinforce_cost(n: int) -> Vector2i:
 		return Vector2i.ZERO
 	var miss: int = squads[n]["size"] - squad_units(n).size()
 	var per: Array = Balance.SQUADS[squads[n]["type"]]["reinforce"]
-	return Vector2i(per[0], per[1]) * miss
+	var m: float = Balance.MEDICINE_REINFORCE_MULT if gs.has_tech("medicine") else 1.0 # 의학: 올림 (기획서 5.4)
+	return Vector2i(ceili(per[0] * miss * m), ceili(per[1] * miss * m))
 
 
 ## 빠진 인원을 병영에서 바로 채운다. 새 병사는 분대의 집과 명령을 이어받는다
@@ -421,11 +424,13 @@ func _add_unit(kind: int, pos: Vector3, mult: float) -> Unit:
 	return u
 
 
-## 단련은 모든 병사의 체력·공격 +20% (기획서 5.4)
+## 갑옷 제작은 병사 체력 +20%, 용광로는 공격 +20% (기획서 5.4)
 func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
-	var m: float = 1.2 if gs.has_tech("furnace") else 1.0
 	var jitter: Vector3 = Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2)) # 한곳에서 한꺼번에 나와도 겹치지 않게
-	var u: Unit = _add_unit(kind, field.cell_to_world(cell) + jitter, m)
+	var u: Unit = _add_unit(kind, field.cell_to_world(cell) + jitter, 1.0)
+	if Balance.SOLDIER_KINDS.has(kind):
+		u.hp *= Balance.ARMOR_HP_MULT if gs.has_tech("armor") else 1.0
+		u.atk *= Balance.FURNACE_ATK_MULT if gs.has_tech("furnace") else 1.0
 	if Balance.SOLDIER_KINDS.has(kind): # 유물: 병사 공격·체력, 아군 이동속도 (기획서 5.7)
 		u.atk *= Balance.RELIC_ATK_MULT if gs.has_relic("banner") else 1.0
 		u.hp *= Balance.RELIC_HP_MULT if gs.has_relic("amulet") else 1.0
@@ -451,6 +456,23 @@ func apply_relic(id: String) -> void:
 	if id == "compass":
 		for b in boats:
 			b.speed *= Balance.RELIC_SPEED_MULT
+
+
+## 연구한 순간 이미 있는 병사(보트에 탄 병사 포함)·보트에도 적용한다: 갑옷 제작·용광로·항해술 (기획서 5.4)
+func apply_tech(id: String) -> void:
+	var mine: Array[Unit] = soldiers.duplicate()
+	for b in boats:
+		mine.append_array(b.cargo)
+	for u in mine:
+		if u.kind == Balance.U_SETTLER:
+			continue
+		if id == "armor":
+			u.hp *= Balance.ARMOR_HP_MULT
+		elif id == "furnace":
+			u.atk *= Balance.FURNACE_ATK_MULT
+	if id == "navigation":
+		for b in boats:
+			b.speed *= Balance.NAVIGATION_BOAT_SPEED
 
 
 ## 보트 한 척에 탑승할 수 있는 병사 수: 항구 레벨로 정해진다
@@ -708,7 +730,7 @@ func _towers_turn(dt: float) -> void:
 	for c in field.buildings:
 		if Balance.is_tower(field.buildings[c]) and not field.is_building(c): # 새로 짓는 방어탑은 공격하지 않는다 (기획서 5.1.1)
 			var lv: int = field.levels[c]
-			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c), Balance.tower_range(field.buildings[c], lv) + (Balance.RELIC_TOWER_RANGE if gs.has_relic("hawk_eye") else 0.0), dt)
+			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c) * (Balance.SIEGE_TOWER_ATK_MULT if gs.has_tech("siege") else 1.0), Balance.tower_range(field.buildings[c], lv) + (Balance.RELIC_TOWER_RANGE if gs.has_relic("hawk_eye") else 0.0), dt)
 
 
 ## c 칸의 방어탑이 사거리 안 가장 가까운 해적을 쏜다

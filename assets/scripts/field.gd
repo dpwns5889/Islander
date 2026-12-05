@@ -13,6 +13,7 @@ var cells: Dictionary = {} ## 땅 칸 → 지형. 없는 칸은 바다
 var river_h: Dictionary = {} ## 강 칸 → 가로로 흐르면 true (물띠 방향) (기획서 3장)
 var desert: Dictionary = {} ## 사막 지대 칸 (유적지 후보) (기획서 3장)
 var relics: Array[String] = [] ## 가진 유물 id. 게임(main.gd)이 GameState.relics를 그대로 넘긴다 (기획서 5.7)
+var techs: Dictionary = {} ## 마친 연구. 게임(main.gd)이 GameState.researched를 그대로 넘긴다 (기획서 5.4)
 var _land_nodes: Array[Node] = [] ## 지형 종류별 땅 블록 묶음(MultiMesh)
 var hqs: Dictionary = {} ## 살아 있는 본부 위치 → 체력 (여러 개일 수 있다) (기획서 5.5)
 var territory_of: Dictionary = {} ## 본부 위치 → 그 본부 영역 칸 집합 (기획서 5.3)
@@ -773,9 +774,9 @@ func hq_max(c: Vector2i) -> float:
 	return Balance.HQ_HP * _sand_rate(c) * _wall_rate()
 
 
-## 성벽의 돌: 건물·도시 최대 체력 +15% (기획서 5.7)
+## 성벽의 돌 +15%, 석공 +10%: 건물·도시 최대 체력 (기획서 5.4, 5.7)
 func _wall_rate() -> float:
-	return Balance.RELIC_BUILDING_HP_MULT if relics.has("wall_stone") else 1.0
+	return (Balance.RELIC_BUILDING_HP_MULT if relics.has("wall_stone") else 1.0) * (Balance.MASONRY_HP_MULT if techs.has("masonry") else 1.0)
 
 
 ## 성벽의 돌을 얻은 순간: 지금 체력도 같은 비율로 늘린다 (파손 단계 유지) (기획서 5.7)
@@ -907,7 +908,7 @@ func performance(c: Vector2i) -> float:
 func repair_cost(c: Vector2i) -> int:
 	if hp_ratio(c) >= 1.0:
 		return 0
-	var rm: float = Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0 # 수리공의 도구 (기획서 5.7)
+	var rm: float = (Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0) * (Balance.ARCH_REPAIR_MULT if techs.has("arch") else 1.0) # 수리공의 도구·아치 구조 (기획서 5.4, 5.7)
 	if hqs.has(c):
 		return Balance.repair_price(Balance.HQ_REPAIR_COST * rm, hp_ratio(c))
 	return Balance.repair_price(Balance.invested(buildings[c], levels[c]) * Balance.REPAIR_RATE * rm, hp_ratio(c))
@@ -1132,16 +1133,18 @@ func _market_bonus(c: Vector2i) -> float:
 
 ## 웨이브 정산 때 얻는 연구수치: 본부 수 + 도서관·학술원·천문대 레벨 합 (기획서 5.4)
 func research_income(techs: Dictionary = {}) -> int:
-	var n: float = Balance.HQ_RESEARCH * hqs.size() # 본부마다 +1 (파손돼도 그대로)
+	var n: float = (Balance.HQ_RESEARCH + (Balance.PHILOSOPHY_RESEARCH if techs.has("philosophy") else 0)) * hqs.size() # 본부마다 +1, 철학 +1 (파손돼도 그대로)
+	var sci: float = 0.0
 	for c in buildings:
 		if not _counts(c, Vector2i(-999, -999)):
 			continue
 		if buildings[c] == Balance.LIBRARY:
-			n += (Balance.LIBRARY_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
+			sci += (Balance.LIBRARY_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
 		elif buildings[c] == Balance.LAB:
-			n += (Balance.LAB_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
+			sci += (Balance.LAB_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
 		elif buildings[c] == Balance.OBSERVATORY:
-			n += Balance.OBSERVATORY_RESEARCH_LV[levels[c] - 1] * performance(c)
+			sci += Balance.OBSERVATORY_RESEARCH_LV[levels[c] - 1] * performance(c)
+	n += sci * (Balance.PRINTING_SCIENCE_MULT if techs.has("printing") else 1.0) # 인쇄술 (기획서 5.4)
 	if relics.has("scroll"): # 고대 두루마리 (기획서 5.7)
 		n += Balance.RELIC_RESEARCH
 	return floori(n)
@@ -1172,8 +1175,7 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 	gold += Balance.HQ_BASE_GOLD * (hqs.size() if owner.x == -999 else 1) # 살아 있는 본부마다 기본 골드 (기획서 5.1)
 	if techs.has("toolmaking"):
 		food += Balance.TOOLMAKING_FOOD
-	if techs.has("currency"):
-		gold *= Balance.CURRENCY_GOLD_MULT
+	gold *= 1.0 + (Balance.CURRENCY_GOLD_MULT - 1.0 if techs.has("currency") else 0.0) + (Balance.BANKING_GOLD if techs.has("banking") else 0.0) # 화폐·은행은 더한다 (기획서 5.4)
 	if relics.has("gold_pouch"): # 금화 주머니·풍요의 뿔: 합계에 곱한다 (기획서 5.7)
 		gold *= Balance.RELIC_GOLD_MULT
 	if relics.has("bounty"): # 해적의 현상금 (기획서 5.7)
@@ -1351,6 +1353,8 @@ func start_job(c: Vector2i, kind: String, cost: int, to: int = 0) -> void:
 	var t: float = Balance.BUILD_TIME * (Balance.FOREST_BUILD_RATE if cells.get(c, -1) == Piece.FOREST else 1.0) # 숲은 공사가 느리다 (기획서 3장)
 	if relics.has("hammer"): # 장인의 망치: 얻은 뒤 시작하는 공사부터 (기획서 5.7)
 		t *= Balance.RELIC_BUILD_TIME_MULT
+	if techs.has("construction"): # 건축 (기획서 5.4)
+		t *= Balance.CONSTRUCTION_TIME_MULT
 	jobs[c] = {"kind": kind, "left": t, "total": t, "cost": cost, "to": to, "label": label}
 	_job_label(c)
 	if buildings.has(c):

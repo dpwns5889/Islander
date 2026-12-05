@@ -14,6 +14,7 @@ func _initialize() -> void:
 	gs.gold = 1000
 	gs.researched["math"] = true
 	gs.researched["commerce"] = true
+	gs.researched["banking"] = true
 	# 1. 건설 메뉴: 카테고리를 누르면 목록이 열리고, 건물을 고르면 닫힌다
 	fails += _check(main.category_buttons.size() == 4 and not main.dropdown_panel.visible, "카테고리 버튼 4개, 목록은 닫혀 있다")
 	main._toggle_category(2) # 상업
