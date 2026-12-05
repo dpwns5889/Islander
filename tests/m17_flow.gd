@@ -13,7 +13,16 @@ func _initialize() -> void:
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
 	gs.gold = 1000
 	# 군사·해상 카테고리에 방어탑이 있다
-	fails += _check(main.dropdown_lists[1].get_child_count() == 6 and main.build_buttons.has(Balance.TOWER) and main.build_buttons.has(Balance.SHIPYARD) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사·해상 목록: 병영·항구·방어탑·대장간·조선소·등대 (사격장 보류)")
+	fails += _check(main.dropdown_lists[1].get_child_count() == 7 and main.build_buttons.has(Balance.TOWER) and main.build_buttons.has(Balance.SHIPYARD) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사·해상 목록: 병영·항구·방어탑·대장간·조선소·등대 (사격장 보류)")
+	main._refresh_hud()
+	var empty_ok: bool = true
+	var some_empty: bool = false
+	for list: VBoxContainer in main.dropdown_lists: # 보이는 건물이 없을 때만 안내 문구가 보인다
+		var shown: bool = list.get_children().any(func(n: Node) -> bool: return n is Button and (n as Button).visible)
+		var label: Label = list.get_child(list.get_child_count() - 1) as Label
+		empty_ok = empty_ok and label.text == "연구 시 새로운 건물이 해금됩니다" and label.visible == not shown
+		some_empty = some_empty or not shown
+	fails += _check(empty_ok and some_empty, "해금된 건물이 없는 목록에만 해금 안내 문구")
 	main._toggle_category(1)
 	var wall: Vector2i = Vector2i(-1, -1) # 방어탑을 지을 땅 칸
 	for c in main.field.cells:

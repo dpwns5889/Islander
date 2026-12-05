@@ -41,9 +41,12 @@ func _initialize() -> void:
 		gs.wave = 12
 		_build(main, [Balance.TOWER, Balance.HOUSE, Balance.HOUSE, Balance.HOUSE])
 		main.call_wave()
-	elif mode == "menu":
-		gs.researched["math"] = true
-		main._toggle_category(0)
+	elif mode == "menu": # 뒤에 숫자를 붙이면 연구 없이 그 카테고리를 연다 (빈 목록 안내 확인용)
+		if args.size() > 3:
+			main._toggle_category(int(args[3]))
+		else:
+			gs.researched["math"] = true
+			main._toggle_category(0)
 	elif mode == "npc":
 		gs.researched["commerce"] = true
 		gs.researched["fishing"] = true

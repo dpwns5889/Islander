@@ -221,6 +221,9 @@ func _build_ui() -> void:
 			b.pressed.connect(_on_build_button.bind(id))
 			build_buttons[id] = b
 			list.add_child(b)
+		var empty: Label = Label.new() # 해금된 건물이 없을 때만 보인다. 목록의 마지막 자식 (기획서 7.2)
+		empty.text = "연구 시 새로운 건물이 해금됩니다"
+		list.add_child(empty)
 		dropdown_lists.append(list)
 		drop_box.add_child(list)
 	minimap = TextureRect.new()
@@ -1580,6 +1583,9 @@ func _refresh_hud() -> void:
 		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1, GameState.researched)]
 		bb.visible = _unlocked(id) # 해금되지 않은 건물은 목록에 보이지 않는다 (기획서 7.2)
 		bb.disabled = GameState.gold < _cost_of(id)
+	for list: VBoxContainer in dropdown_lists:
+		var shown: bool = list.get_children().any(func(n: Node) -> bool: return n is Button and (n as Button).visible)
+		(list.get_child(list.get_child_count() - 1) as Label).visible = not shown
 	trade_button.visible = npc_present
 	trade_button.text = "교역 NPC 방문! (남은 %d초)" % ceili(maxf(npc_leave_time - game_time, 0.0))
 	for tid in trade_buttons:
