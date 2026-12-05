@@ -518,7 +518,7 @@ func gain_relic(id: String) -> bool:
 		field.scale_hp(Balance.RELIC_BUILDING_HP_MULT)
 	if battle != null:
 		battle.apply_relic(id)
-	_note = "유물 획득: %s (%s)" % [Balance.RELICS[id]["name"], Balance.RELICS[id]["desc"]]
+	_note = "유물 획득: [%s] %s (%s)" % [Balance.RELIC_GRADE_NAMES[Balance.RELICS[id]["grade"]], Balance.RELICS[id]["name"], Balance.RELICS[id]["desc"]]
 	_refresh_relics()
 	GameState.changed.emit()
 	return true
@@ -551,7 +551,7 @@ func _refresh_relics() -> void:
 		icon.custom_minimum_size = Vector2(40, 40)
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
 		icon.tooltip_text = "%s
-%s" % [r["name"], r["desc"]]
+[%s] %s" % [r["name"], Balance.RELIC_GRADE_NAMES[r["grade"]], r["desc"]]
 		relic_bar.add_child(icon)
 
 
@@ -1499,11 +1499,12 @@ func _refresh_squads() -> void:
 	for type: String in squad_prod_buttons:
 		var pb: Button = squad_prod_buttons[type]
 		var sq: Dictionary = Balance.SQUADS[type]
+		var price: Vector2i = battle.squad_price(type)
 		pb.visible = barracks
 		if not barracks:
 			continue
 		var kind: int = sq["units"][field.levels[selected_cell] - 1]
-		pb.text = "%s(%s %d명) %dG · 식량 %d" % [sq["name"], Balance.UNITS[kind]["name"], sq["count"], sq["gold"], sq["food"]]
+		pb.text = "%s(%s %d명) %dG · 식량 %d" % [sq["name"], Balance.UNITS[kind]["name"], battle.squad_size(type), price.x, price.y]
 		pb.disabled = not battle.can_queue(selected_cell, type)
 		pb.tooltip_text = ""
 		if sq.has("tech") and not GameState.has_tech(sq["tech"]):
@@ -1541,11 +1542,11 @@ func _refresh_hud() -> void:
 		tbtn.disabled = not _trade_ok(tid)
 	research_toggle.text = "연구 (연구포인트 %d)" % GameState.research_points
 	# 이번 웨이브의 적을 미리 알려 준다. 해적의 세기는 도시 수에 따라 바뀐다 (기획서 6장)
-	var comp: Dictionary = Balance.enemy_composition(GameState.wave, GameState.run_seed)
+	var comp: Dictionary = Balance.enemy_composition(GameState.wave, GameState.run_seed, GameState.has_relic("bounty"))
 	var comp_parts: Array[String] = []
 	for kind in comp:
 		comp_parts.append("%s %d명" % [Balance.UNITS[kind]["name"], comp[kind]])
-	wave_info.text = "웨이브 %d 예고: %s (전투력 %d · 해적선 %d척) · 체력·공격 ×%.2f" % [GameState.wave, " · ".join(comp_parts), Balance.wave_power(GameState.wave, GameState.run_seed), Balance.ship_count(GameState.wave, GameState.run_seed), Balance.enemy_mult(field.hqs.size())]
+	wave_info.text = "웨이브 %d 예고: %s (전투력 %d · 해적선 %d척) · 체력·공격 ×%.2f" % [GameState.wave, " · ".join(comp_parts), Balance.wave_power(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.ship_count(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.enemy_mult(field.hqs.size())]
 	if not field.hqs.is_empty(): # 목표 도시 방향: 해적선은 이 도시에서 가장 가까운 가장자리에서 온다 (기획서 6장)
 		wave_info.text += " · %d번 도시 방향" % (Balance.wave_target(GameState.wave, GameState.run_seed, field.hqs.size()) + 1)
 	if field.sea_blocked():
@@ -1658,7 +1659,7 @@ func _take_ruins() -> void:
 		if not field.take_ruin(field.world_to_cell(u.position)):
 			continue
 		var roll: float = rng.randf() # 유물 10% · 연구포인트 30% · 골드 60% (기획서 3장)
-		if roll < Balance.RUIN_RELIC_CHANCE and gain_relic(GameState.random_new_relic(rng)):
+		if roll < Balance.RUIN_RELIC_CHANCE and gain_relic(GameState.random_new_relic(rng, Balance.RUIN_RELIC_MAX_GRADE)):
 			_note = "유적지 발견! " + _note
 		elif roll >= Balance.RUIN_RELIC_CHANCE and roll < Balance.RUIN_RELIC_CHANCE + Balance.RUIN_RP_CHANCE:
 			GameState.add_research(1)

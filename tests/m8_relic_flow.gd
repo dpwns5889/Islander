@@ -25,15 +25,18 @@ func _initialize() -> void:
 		var rp0: int = gs.research_points
 		main._take_ruins()
 		rp += gs.research_points - rp0
-	fails += _check(gs.relics.size() == Balance.RELICS.size(), "유적지에서 유물 10종을 다 모은다 (%d)" % gs.relics.size())
+	var max_g: int = 0
+	for id: String in gs.relics:
+		max_g = maxi(max_g, Balance.RELICS[id]["grade"])
+	fails += _check(gs.relics.size() == 10 and max_g == Balance.RUIN_RELIC_MAX_GRADE, "유적지에서는 희귀까지 10종만 모은다 (%d종, 최고 등급 %d)" % [gs.relics.size(), max_g])
 	fails += _check(absf(rp / float(n) - Balance.RUIN_RP_CHANCE) < 0.05, "연구포인트 약 30%% (%.2f)" % (rp / float(n)))
 	await process_frame
 	var icons: Array[Node] = main.relic_bar.get_children()
 	var first: Dictionary = Balance.RELICS[gs.relics[0]]
-	fails += _check(icons.size() == Balance.RELICS.size() and (icons[0] as Control).tooltip_text == "%s\n%s" % [first["name"], first["desc"]], "유물 줄: 얻은 순서대로 10칸, 툴팁에 이름·설명")
+	fails += _check(icons.size() == 10 and (icons[0] as Control).tooltip_text == "%s\n[%s] %s" % [first["name"], Balance.RELIC_GRADE_NAMES[first["grade"]], first["desc"]], "유물 줄: 얻은 순서대로 10칸, 툴팁에 이름·등급·설명")
 	# 저장하면 유물도 남는다
 	var d: Dictionary = RunSave.capture(main)
-	fails += _check((d["game"]["relics"] as Array).size() == Balance.RELICS.size(), "판 저장에 유물 목록")
+	fails += _check((d["game"]["relics"] as Array).size() == 10, "판 저장에 유물 목록")
 	print("M8 유물 흐름 점검 실패 %d건" % fails)
 	quit(fails)
 

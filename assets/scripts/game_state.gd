@@ -84,13 +84,18 @@ func has_relic(id: String) -> bool:
 	return relics.has(id)
 
 
-## 아직 없는 유물 중 하나를 무작위로 고른다. 다 모았으면 "" (기획서 5.7)
-func random_new_relic(rng: RandomNumberGenerator) -> String:
-	var left: Array[String] = []
+## 아직 없는 유물 중 하나를 고른다: 남은 유물이 있는 등급(max_grade 이하)을 비율대로 뽑고 그 안에서 무작위. 없으면 "" (기획서 5.7)
+func random_new_relic(rng: RandomNumberGenerator, max_grade: int = 2) -> String:
+	var left: Array = [[], [], []]
 	for id: String in Balance.RELICS:
-		if not relics.has(id):
-			left.append(id)
-	return "" if left.is_empty() else left[rng.randi() % left.size()]
+		var g: int = Balance.RELICS[id]["grade"]
+		if not relics.has(id) and g <= max_grade:
+			left[g].append(id)
+	var w: PackedFloat32Array = PackedFloat32Array()
+	for g in left.size():
+		w.append(Balance.RELIC_GRADE_WEIGHTS[g] if not (left[g] as Array).is_empty() else 0.0)
+	var pick: int = rng.rand_weighted(w)
+	return "" if pick < 0 else left[pick][rng.randi() % (left[pick] as Array).size()]
 
 
 func has_tech(id: String) -> bool:

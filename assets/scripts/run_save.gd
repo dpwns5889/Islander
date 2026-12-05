@@ -116,7 +116,11 @@ static func restore_state(main: Node, d: Dictionary) -> void:
 	for e: Dictionary in d["queues"]:
 		var items: Array = []
 		for it: Dictionary in e["items"]:
-			items.append({"type": it["type"], "kind": int(it["kind"]), "left": float(it["left"])})
+			var item: Dictionary = {"type": it["type"], "kind": int(it["kind"]), "left": float(it["left"])}
+			for k: String in ["gold", "food", "size"]: # 유물 반영 비용·인원 (옛 저장엔 없음) (기획서 5.7)
+				if it.has(k):
+					item[k] = int(it[k])
+			items.append(item)
 		b.queues[_to_v2(e["c"])] = items
 	b.settler_jobs.clear() # field.halted가 같은 사전을 본다
 	for e: Dictionary in d["settler_jobs"]:

@@ -42,9 +42,51 @@ func _initialize() -> void:
 		var id: String = tmp.random_new_relic(rng)
 		seen[id] = true
 		tmp.relics.append(id)
-	fails += _check(seen.size() == Balance.RELICS.size() and tmp.random_new_relic(rng) == "", "10번 뽑으면 10종이 다 나오고 그 뒤엔 없다")
+	fails += _check(seen.size() == Balance.RELICS.size() and tmp.random_new_relic(rng) == "", "12번 뽑으면 12종이 다 나오고 그 뒤엔 없다")
+	# 등급 비율: 비어 있을 때 첫 뽑기 2000번 → 일반 60·희귀 30·전설 10%, 유적지(희귀까지)는 전설 0
+	var cnt: Array[int] = [0, 0, 0]
+	var ruin_legend: int = 0
+	tmp.relics.clear()
+	for _i in 2000:
+		cnt[Balance.RELICS[tmp.random_new_relic(rng)]["grade"]] += 1
+		ruin_legend += 1 if Balance.RELICS[tmp.random_new_relic(rng, Balance.RUIN_RELIC_MAX_GRADE)]["grade"] == 2 else 0
+	fails += _check(absf(cnt[0] / 2000.0 - 0.6) < 0.04 and absf(cnt[1] / 2000.0 - 0.3) < 0.04 and absf(cnt[2] / 2000.0 - 0.1) < 0.03 and ruin_legend == 0, "등급 비율 %s, 유적지 전설 %d" % [cnt, ruin_legend])
+	tmp.relics.clear() # 일반만 남으면 일반이 나온다(빈 등급은 건너뜀)
+	for id: String in Balance.RELICS:
+		if Balance.RELICS[id]["grade"] > 0:
+			tmp.relics.append(id)
+	fails += _check(Balance.RELICS[tmp.random_new_relic(rng)]["grade"] == 0, "남은 등급에서만 뽑는다")
+	# 징병관의 북: 비용 ×1.5 올림, 인원 +1, 취소하면 낸 만큼 환불
+	var bar: Vector2i = Vector2i(12, 5)
+	f.build(Balance.BARRACKS, bar)
+	f.jobs.erase(bar)
+	gs.add(1000, 1000)
+	var p0: Vector2i = b.squad_price("melee")
+	gs.relics.append("war_drum")
+	var p1: Vector2i = b.squad_price("melee")
+	fails += _check(p1 == Vector2i(ceili(p0.x * 1.5), ceili(p0.y * 1.5)) and b.squad_size("melee") == 4 and b.squad_size("ranged") == 3, "징병관의 북: 비용 %s → %s, 인원 +1" % [p0, p1])
+	var g0: int = gs.gold
+	fails += _check(b.queue_squad(bar, "melee") and gs.gold == g0 - p1.x, "북: 오른 비용을 낸다")
+	gs.relics.erase("war_drum")
+	b.cancel_squad(bar, 0)
+	fails += _check(gs.gold == g0, "북을 잃어도 낸 비용 그대로 환불")
+	gs.relics.append("war_drum")
+	b.queue_squad(bar, "melee")
+	var before: int = b.soldiers.size()
+	b._queue_tick(Balance.SQUAD_TIME + 1.0)
+	fails += _check(b.soldiers.size() - before == 4, "북: 근접 분대 4명 (%d)" % (b.soldiers.size() - before))
+	gs.relics.erase("war_drum")
+	# 해적의 현상금: 예산 ×1.2 반올림, 골드 ×1.4
+	fails += _check(Balance.wave_power(20, 3, true) - Balance.wave_power(20, 3) == roundi(Balance.wave_budget(20) * 1.2) - Balance.wave_budget(20), "현상금: 20웨이브 예산 ×1.2")
+	var gold_b0: int = f.income().x
+	gs.relics.append("bounty")
+	var gold_b1: int = f.income().x
+	gs.relics.erase("bounty")
+	fails += _check(gold_b1 >= floori(gold_b0 * 1.4) and gold_b1 <= ceili((gold_b0 + 1) * 1.4), "현상금: 골드 ×1.4 (%d → %d)" % [gold_b0, gold_b1])
 	# 모든 유물을 얻는다 (main.gain_relic과 같은 순서: 목록에 넣고 → 성벽 체력 → 병사 적용)
 	for id: String in Balance.RELICS:
+		if Balance.RELICS[id]["grade"] == 2:
+			continue # 전설은 아래에서 따로 본다
 		gs.relics.append(id)
 		if id == "wall_stone":
 			f.scale_hp(Balance.RELIC_BUILDING_HP_MULT)

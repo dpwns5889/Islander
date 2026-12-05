@@ -57,8 +57,8 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </div>
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
-<li>최종 수정: 2026-12-02</li>
-<li>게임 버전: 0.2.23</li>
+<li>최종 수정: 2026-12-05</li>
+<li>게임 버전: 0.2.24</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -181,7 +181,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </ul>
 <h3 id="_3">유적지(보물)</h3>
 <ul>
-<li>섬의 평원 칸과 <strong>사막 지대의 모래 칸</strong> 약 <strong>12곳</strong>(<code>RUIN_COUNT</code>)에 유적지가 있다(밝은 노란 표시). <strong>아무 유닛이나(개척자 포함) 그 칸에 들어가면</strong> 보상을 즉시 받는다: <strong>유물 10%</strong>(5.6, 다 모았으면 골드), <strong>연구포인트 +1 30%</strong>, <strong>골드 60~100 60%</strong>(<code>RUIN_RELIC_CHANCE</code>, <code>RUIN_RP_CHANCE</code>). 받은 유적지는 사라진다. 항구 원정은 없다.</li>
+<li>섬의 평원 칸과 <strong>사막 지대의 모래 칸</strong> 약 <strong>12곳</strong>(<code>RUIN_COUNT</code>)에 유적지가 있다(밝은 노란 표시). <strong>아무 유닛이나(개척자 포함) 그 칸에 들어가면</strong> 보상을 즉시 받는다: <strong>유물 10%</strong>(5.7, 희귀 등급까지만, 남은 일반·희귀 유물이 없으면 골드), <strong>연구포인트 +1 30%</strong>, <strong>골드 60~100 60%</strong>(<code>RUIN_RELIC_CHANCE</code>, <code>RUIN_RP_CHANCE</code>). 받은 유적지는 사라진다. 항구 원정은 없다.</li>
 <li>유적지는 판이 시작될 때 <strong>시작 칸에서 4칸(<code>VISION_RANGE</code>) 밖</strong>의 평원과 사막 모래(해안 모래는 제외)에서 무작위로 고른다. 유적지 칸에는 건물을 짓지 못한다.</li>
 </ul>
 <h2 id="4">4. 개척자와 도시 확장</h2>
@@ -718,7 +718,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>방문 시기</strong>: 교역소를 지은 지 <strong>2분 뒤</strong>에 NPC가 처음 와서 교역소 옆에 서 있고, 그 뒤로 <strong>6분마다</strong> 온다(게임 시간, <code>TRADE_FIRST_DELAY</code>, <code>TRADE_INTERVAL</code>). 교역소를 다시 지으면 일정이 새로 시작된다. 방문하는 순간 <strong>효과음</strong>이 난다.</li>
 <li><strong>거래 창</strong>: NPC가 있는 동안 상단에 "교역 NPC 방문! (남은 n초)" 버튼이 떠서 거래 창을 연다. 창을 닫아도 버튼은 남아 몇 번이든 다시 열 수 있다. 창을 열어도 시간은 흐른다.</li>
 <li><strong>떠남</strong>: 온 지 <strong>60초</strong> 뒤 NPC와 버튼이 사라진다(<code>TRADE_STAY</code>).</li>
-<li><strong>유물 구매</strong>: 거래 창에서 <strong>500골드</strong>(고정, <code>RELIC_PRICE</code>)를 내고 유물 하나를 얻는다. 무엇이 나올지는 살 때 정해진다(모든 유물 같은 확률, 등급 없음). <strong>NPC 한 번 방문에 1개만</strong> 살 수 있다. 이미 가진 유물은 다시 나오지 않고, 10종을 다 모으면 구매 버튼이 꺼진다. 식량은 거래에 쓰지 않는다. 옛 거래(골드 60 → 연구포인트 1)는 없앴다.</li>
+<li><strong>유물 구매</strong>: 거래 창에서 <strong>500골드</strong>(고정, <code>RELIC_PRICE</code>)를 내고 유물 하나를 얻는다. 무엇이 나올지는 살 때 정해진다: 등급을 <strong>일반 60% · 희귀 30% · 전설 10%</strong>로 뽑고 그 등급 안에서 무작위다(5.7). <strong>NPC 한 번 방문에 1개만</strong> 살 수 있다. 이미 가진 유물은 다시 나오지 않고, 12종을 다 모으면 구매 버튼이 꺼진다. 식량은 거래에 쓰지 않는다. 옛 거래(골드 60 → 연구포인트 1)는 없앴다.</li>
 </ul>
 <h3 id="57">5.7 유물</h3>
 <ul>
@@ -726,54 +726,76 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>유지</strong>: 판이 끝날 때까지 유지한다(교역소가 무너져도 남는다). 판 저장에 들어간다(7.4).</li>
 <li><strong>효과는 얻는 순간 이미 있는 것에도 적용한다</strong>: 병사 공격·체력(체력은 남은 비율을 유지), 건물·도시 최대 체력(지금 체력도 같은 비율로 늘어 파손 단계는 그대로), 이동속도. 공사 시간·수리비는 <strong>얻은 뒤 시작하는</strong> 공사·수리부터 적용한다.</li>
 <li>이름은 임시다. 수치는 <code>balance.gd</code>의 <code>RELICS</code>에 둔다.</li>
+<li><strong>등급</strong>: 일반·희귀·전설 3단계다. 뽑을 때 등급을 먼저 정하고(교역 NPC 60/30/10%, 유적지는 일반·희귀만 60/30을 비율대로 나눠 2/3·1/3), 그 등급에 남은 유물이 없으면 남은 등급끼리 같은 비율로 다시 나눈다(<code>RELIC_GRADE_WEIGHTS</code>). 전설은 이득과 손해가 함께 있는 유물이다. 툴팁과 획득 알림에 등급을 함께 적는다.</li>
 </ul>
 <table>
 <thead>
 <tr>
 <th>유물</th>
+<th>등급</th>
 <th>효과</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>금화 주머니</td>
+<td>일반</td>
 <td>생산 골드 +10% (도시 기본 골드·화폐까지 더한 합계에 ×1.1, 내림)</td>
 </tr>
 <tr>
 <td>풍요의 뿔</td>
+<td>일반</td>
 <td>생산 식량 +10% (도구 +2까지 더한 합계에 ×1.1, 내림)</td>
 </tr>
 <tr>
 <td>고대 두루마리</td>
+<td>희귀</td>
 <td>생산 틱마다 연구수치 +1 (도시 수와 무관)</td>
 </tr>
 <tr>
 <td>전사의 깃발</td>
+<td>희귀</td>
 <td>모든 병사 공격 +10%</td>
 </tr>
 <tr>
 <td>수호의 부적</td>
+<td>희귀</td>
 <td>모든 병사 체력 +10%</td>
 </tr>
 <tr>
 <td>매의 눈</td>
+<td>일반</td>
 <td>방어탑·요새 사거리 +0.5칸</td>
 </tr>
 <tr>
 <td>성벽의 돌</td>
+<td>일반</td>
 <td>건물·도시 최대 체력 +15%</td>
 </tr>
 <tr>
 <td>장인의 망치</td>
+<td>희귀</td>
 <td>건설·레벨업·진화 시간 −20%</td>
 </tr>
 <tr>
 <td>수리공의 도구</td>
+<td>일반</td>
 <td>수리비 −30%</td>
 </tr>
 <tr>
 <td>항해 나침반</td>
+<td>일반</td>
 <td>아군(병사·개척자·보트) 이동속도 +10%</td>
+</tr>
+<tr>
+<td>해적의 현상금</td>
+<td>전설</td>
+<td>웨이브 적 총 전투력(예산, 선장 제외) ×1.2(반올림, 6장), 생산 골드 +40% (금화 주머니와 곱한다). 얻은 뒤 예고하는 웨이브부터</td>
+</tr>
+<tr>
+<td>징병관의 북</td>
+<td>전설</td>
+<td>분대 생산 비용(골드·식량) ×1.5(올림), 분대 인원 +1(근접 4명, 원거리 3명). 얻은 뒤 대기열에 넣는 분대부터, 이미 있는 분대는 그대로</td>
 </tr>
 </tbody>
 </table>
@@ -1000,6 +1022,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 <li><strong>예고 패널</strong>(우상단)에는 다음 웨이브의 종류별 인원(예: "해적 4명 · 석궁수 3명")과 총 전투력, 해적선 수, 배율, <strong>목표 도시 방향</strong>("2번 도시 방향")이 나오고, 새 종류가 처음 나오는 웨이브에는 "새 적: 석궁수 (사거리 1.8칸)"가 한 줄 더 나온다.</li>
 <li>적 체력·공격 배율 = 1 + 0.15 × (살아 있는 도시 수 − 1)(<code>ENEMY_CITY_RATE</code>). 땅을 넓힐수록 적이 세지는 원칙을 도시 수로 잰다. 배율은 웨이브가 올 때의 도시 수로 정한다.</li>
 <li><strong>보스 라운드</strong>(10·20·30웨이브): 선장이 1명(10웨이브), 2명(20웨이브), 2명(30웨이브) 먼저 들어가고(점수는 예산과 별도로 더한다), 나머지는 위 예산으로 뽑는다. 선장이 가장 먼저 상륙한다.</li>
+<li>유물 "해적의 현상금"(5.7)이 있으면 예산이 ×1.2(반올림)다.</li>
 <li>상륙한 해적은 <strong>같은 섬</strong>의 병사·건물·개척자만 노린다. 그 섬에 대상이 없어지면 다른 섬으로 건너가고, 모든 섬에 없으면 물러간다.</li>
 <li><strong>승리</strong>: 30웨이브가 온 뒤 맵에 남은 적(해적선 포함)이 모두 사라지면 승리한다. 30웨이브가 온 지 300초가 지나도 적이 남아 있으면(막혀 못 오는 경우) 남은 적을 정리하고 승리한다(<code>VICTORY_SAFETY</code>). 승리 화면에서 계속하기를 누르면 웨이브가 계속 온다(무한 모드).</li>
 <li>모든 수치는 구현 후 플레이하며 조정한다.</li>
@@ -1577,6 +1600,11 @@ docs/          기획서 (.gdignore)
 <td>0.2.22</td>
 <td>2026-12-02</td>
 <td><strong>R6-1 저장과 설정</strong><br>- Esc 일시정지 메뉴(계속·저장·불러오기·설정·메인 메뉴로·종료), 저장하지 않은 진행이 있으면 나갈 때 묻는다<br>- 1칸 저장 <code>user://run.json</code>(format 1): 맵 시드·자원·건물·공사·도시·안개·유적지·유닛·해적·해적선까지 판 전체. 패배하면 지운다<br>- 메인 메뉴 <code>이어하기</code>(저장이 있을 때)·<code>설정</code>, 불러온 판은 일시정지로 시작<br>- 설정: 배경음·효과음 볼륨(<code>BGM</code>·<code>SFX</code> 버스), 전체화면/1600x900 창, <code>user://settings.json</code>. 배경음은 자리만<br>- <code>tests/r6_save_flow.gd</code> 추가, <code>tests/screenshot.gd</code>에 pause·settings·title 모드</td>
+</tr>
+<tr>
+<td>0.2.24</td>
+<td>2026-12-05</td>
+<td><strong>유물 등급</strong><br>- 유물에 일반·희귀·전설 등급 추가(5.7). 교역 NPC는 60/30/10%, 유적지는 희귀까지만<br>- 전설 유물 2종: 해적의 현상금(웨이브 예산 ×1.2, 생산 골드 +40%), 징병관의 북(분대 비용 ×1.5, 분대 인원 +1)</td>
 </tr>
 <tr>
 <td>0.2.23</td>

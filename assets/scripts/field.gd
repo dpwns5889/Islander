@@ -1176,6 +1176,8 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		gold *= Balance.CURRENCY_GOLD_MULT
 	if relics.has("gold_pouch"): # 금화 주머니·풍요의 뿔: 합계에 곱한다 (기획서 5.7)
 		gold *= Balance.RELIC_GOLD_MULT
+	if relics.has("bounty"): # 해적의 현상금 (기획서 5.7)
+		gold *= Balance.RELIC_BOUNTY_GOLD_MULT
 	if relics.has("horn"):
 		food *= Balance.RELIC_FOOD_MULT
 	return Vector2i(floori(gold), floori(food))
