@@ -841,10 +841,10 @@ func _upgrade_locked(c: Vector2i) -> bool:
 	return _upgrade_need(c) != ""
 
 
-## 레벨 3 기본 건물이 진화할 수 있는지: 진화 건물이 있고 해금 연구를 마쳤는지 (기획서 5.2.1)
+## 최고 레벨(길은 1, 나머지는 3) 기본 건물이 진화할 수 있는지: 진화 건물이 있고 해금 연구를 마쳤는지 (기획서 5.2.1)
 func _can_evolve(c: Vector2i) -> bool:
 	var to: int = Balance.evolve_to(field.buildings[c])
-	return to > 0 and field.levels[c] >= Balance.MAX_LEVEL and GameState.has_tech(Balance.BUILDINGS[to].get("tech", ""))
+	return to > 0 and field.levels[c] >= Balance.max_level(field.buildings[c]) and GameState.has_tech(Balance.BUILDINGS[to].get("tech", ""))
 
 
 ## 수리할 수 있는지: 파손됐고, 이미 수리 중이 아니고, 3칸 안에 적이 없다 (기획서 5.2.2)
@@ -1028,6 +1028,7 @@ func toggle_pause() -> void:
 func command_move(c: Vector2i) -> bool:
 	if battle == null or not field.is_walkable(c):
 		return false
+	c = field.free_cell(c) # 건물·도시 칸을 누르면 가장 가까운 빈 칸으로 간다 (기획서 5.1)
 	if _settler_alive():
 		selected_settler.order = c
 	elif selected_squads.is_empty():

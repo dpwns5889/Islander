@@ -365,12 +365,42 @@ func is_walkable(c: Vector2i) -> bool:
 	return cells.has(c) and cells[c] != Piece.MOUNTAIN
 
 
-## 위치(월드 좌표) 땅의 이동속도 배율: 숲은 느리다 (기획서 3장)
+## 땅 유닛이 지나갈 수 있는 칸: 걸을 수 있는 땅이고 도시·건물이 없다. 길만은 지나간다 (기획서 5.1 "길과 통과")
+## 섬 판정은 건물과 상관없이 is_walkable로 한다
+func is_passable(c: Vector2i) -> bool:
+	return is_walkable(c) and not hqs.has(c) and (not buildings.has(c) or Balance.is_road(buildings[c]))
+
+
+## 다 지은 길이면 그 길 id, 아니면 0
+func road_at(c: Vector2i) -> int:
+	var id: int = buildings.get(c, 0)
+	return id if Balance.is_road(id) and not is_building(c) else 0
+
+
+## c가 지나갈 수 있으면 c, 아니면 가장 가까운 지나갈 수 있는 칸(2칸 안), 없으면 c (기획서 5.1 "길과 통과")
+func free_cell(c: Vector2i) -> Vector2i:
+	if is_passable(c):
+		return c
+	var best: Vector2i = c
+	var best_d: float = INF
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var n: Vector2i = c + Vector2i(dx, dy)
+			var d: float = Vector2(dx, dy).length()
+			if d < best_d and is_passable(n):
+				best_d = d
+				best = n
+	return best
+
+
+## 위치(월드 좌표) 땅의 이동속도 배율: 숲은 느리다, 길은 지형 배율 대신 길 배율 (기획서 3장, 5.1)
 ## crossing: 바다를 걸어 건너는 해적이면 바다 칸에서 느리다 (기획서 6장)
 func speed_mult_at(pos: Vector3, crossing: bool = false) -> float:
 	var c: Vector2i = world_to_cell(pos)
 	if crossing and terrain_at(c) == SEA:
 		return Balance.SEA_CROSS_SPEED
+	if road_at(c) != 0:
+		return Balance.ROAD_SPEED[road_at(c)]
 	match cells.get(c, -1):
 		Piece.FOREST:
 			return Balance.FOREST_SPEED
@@ -815,7 +845,7 @@ func _sand_rate(c: Vector2i) -> float:
 
 
 func can_upgrade(c: Vector2i) -> bool:
-	return buildings.has(c) and levels[c] < Balance.MAX_LEVEL
+	return buildings.has(c) and levels[c] < Balance.max_level(buildings[c])
 
 
 ## 건물 레벨을 한 단계 올린다. 체력도 새 최대치로 채운다 (기획서 5.2)
@@ -836,8 +866,8 @@ func evolve(c: Vector2i, to: int) -> void:
 
 
 func _label_text(c: Vector2i) -> String:
-	if Balance.BUILDINGS[buildings[c]].has("model"):
-		return "" # 모델 건물은 글자가 모델을 가려서 비운다 (기획서 7.2)
+	if Balance.BUILDINGS[buildings[c]].has("model") or Balance.is_road(buildings[c]):
+		return "" # 모델 건물은 글자가 모델을 가려서 비운다, 길은 바닥 판이라 글자가 없다 (기획서 7.2)
 	var name: String = Balance.BUILDINGS[buildings[c]]["name"]
 	return name.left(1) + (str(levels[c]) if levels[c] > 1 else "")
 
@@ -854,9 +884,13 @@ func build(id: int, c: Vector2i, level: int = 1) -> void:
 	else:
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = Vector3(0.72, 0.62, 0.72) if Balance.is_evolved(id) else Vector3(0.6, 0.5, 0.6) # 진화 건물은 더 크게 (기획서 5.2.1)
+		var h: float = 0.25
+		if Balance.is_road(id): # 길은 칸을 거의 덮는 얇은 판
+			bm.size = Vector3(0.9, 0.04, 0.9)
+			h = 0.02
 		mi.mesh = bm
 		mi.material_override = Toon.material(Color.WHITE)
-		mi.position = cell_to_world(c) + Vector3(0, base_y + 0.25, 0)
+		mi.position = cell_to_world(c) + Vector3(0, base_y + h, 0)
 	add_child(mi)
 	var label: Label3D = Label3D.new()
 	label.text = _label_text(c)
@@ -957,7 +991,8 @@ func repair(c: Vector2i) -> void:
 func targets() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for c in buildings:
-		out.append(c)
+		if not Balance.is_road(buildings[c]): # 길은 노리지 않는다 (기획서 5.1)
+			out.append(c)
 	for c in hqs:
 		out.append(c)
 	return out
@@ -1074,7 +1109,7 @@ func island_map() -> Dictionary:
 	return m
 
 
-## 길찾기 격자: sea=true면 바다만, false면 땅만 지나갈 수 있다 (기획서 7.3)
+## 길찾기 격자: sea=true면 바다만, false면 땅만 지나갈 수 있다. 땅은 건물·도시가 막고 길 칸은 빠른 만큼 싸다 (기획서 5.1, 7.3)
 func nav(sea: bool, enemy: bool = false) -> AStarGrid2D:
 	var ext: Rect2i = bounds
 	var a: AStarGrid2D = AStarGrid2D.new()
@@ -1085,9 +1120,30 @@ func nav(sea: bool, enemy: bool = false) -> AStarGrid2D:
 	for y in ext.size.y:
 		for x in ext.size.x:
 			var c: Vector2i = ext.position + Vector2i(x, y)
-			var walkable: bool = (terrain_at(c) == SEA and not buildings.has(c)) if sea else is_walkable(c)
+			var walkable: bool = (terrain_at(c) == SEA and not buildings.has(c)) if sea else is_passable(c)
 			a.set_point_solid(Vector2i(x, y), not walkable)
+			if not sea and road_at(c) != 0:
+				a.set_point_weight_scale(Vector2i(x, y), 1.0 / Balance.ROAD_SPEED[road_at(c)])
 	return a
+
+
+## 건물·도시를 무시한 4방향 땅 길찾기 격자: 갇힌 해적이 막는 건물을 찾을 때 쓴다 (기획서 5.1)
+func nav_terrain() -> AStarGrid2D:
+	var ext: Rect2i = bounds
+	var a: AStarGrid2D = AStarGrid2D.new()
+	a.region = Rect2i(0, 0, ext.size.x, ext.size.y)
+	a.cell_size = Vector2.ONE
+	a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER # 막는 건물 바로 앞 칸이 4방향 옆 칸이 되게
+	a.update()
+	for y in ext.size.y:
+		for x in ext.size.x:
+			a.set_point_solid(Vector2i(x, y), not is_walkable(ext.position + Vector2i(x, y)))
+	return a
+
+
+## 땅 길찾기 격자를 다시 만들어야 하는지 볼 값: 건물·도시·공사가 바뀌면 달라진다 (기획서 7.3)
+func nav_key() -> int:
+	return hash([buildings, hqs.keys(), jobs.keys()])
 
 
 ## 바다를 건너는 해적용 길찾기 격자: 산 말고는 어디든 가고, 바다 칸은 느린 만큼 비용이 높아 땅길이 있으면 땅길을 쓴다 (기획서 6장)
@@ -1102,7 +1158,7 @@ func nav_cross() -> AStarGrid2D:
 		for x in ext.size.x:
 			var c: Vector2i = ext.position + Vector2i(x, y)
 			var t: int = terrain_at(c)
-			a.set_point_solid(Vector2i(x, y), t == Piece.MOUNTAIN)
+			a.set_point_solid(Vector2i(x, y), cells.has(c) and not is_passable(c)) # 산·건물·도시는 막힌다 (기획서 5.1)
 			if t == SEA:
 				a.set_point_weight_scale(Vector2i(x, y), 1.0 / Balance.SEA_CROSS_SPEED)
 	return a
@@ -1116,10 +1172,27 @@ func path(nav_grid: AStarGrid2D, from: Vector2i, to: Vector2i) -> Array[Vector2i
 	var region: Rect2i = Rect2i(0, 0, ext.size.x, ext.size.y)
 	if not region.has_point(from + off) or not region.has_point(to + off):
 		return out
-	if nav_grid.is_point_solid(from + off) or nav_grid.is_point_solid(to + off):
+	if nav_grid.is_point_solid(to + off): # 막힌 칸(건물·도시)이 목표면 4방향 옆 칸 중 갈 수 있는 가장 가까운 칸으로 (기획서 5.1)
+		var sides: Array[Vector2i] = []
+		for d in DIRS:
+			if region.has_point(to + d + off) and not nav_grid.is_point_solid(to + d + off):
+				sides.append(to + d)
+		sides.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a - from).length() < Vector2(b - from).length())
+		for s: Vector2i in sides:
+			if s == from: # 이미 옆 칸이면 그 칸 가운데까지 걷는다 (건물 공격 거리에 들게)
+				out.append(from)
+				return out
+			var p: Array[Vector2i] = path(nav_grid, from, s)
+			if not p.is_empty():
+				return p
 		return out
+	var stuck: bool = nav_grid.is_point_solid(from + off) # 막힌 칸 안에 있으면(지은 건물에 갇힘) 그 칸에서 걸어 나온다
+	if stuck:
+		nav_grid.set_point_solid(from + off, false)
 	for p in nav_grid.get_id_path(from + off, to + off):
 		out.append(p - off)
+	if stuck:
+		nav_grid.set_point_solid(from + off, true)
 	if not out.is_empty() and out[0] == from:
 		out.remove_at(0)
 	return out
@@ -1136,7 +1209,7 @@ func coast_for(island_id: int, near: Vector3, islands: Dictionary) -> Dictionary
 		if n.x == -999:
 			continue
 		var w: Vector3 = cell_to_world(c)
-		var d: float = Vector2(w.x - near.x, w.z - near.z).length()
+		var d: float = Vector2(w.x - near.x, w.z - near.z).length() + (0.0 if is_passable(c) else 10000.0) # 빈 칸에 내린다 (기획서 5.1)
 		if d < best_d:
 			best_d = d
 			best = {"stop": n, "land": c}

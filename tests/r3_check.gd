@@ -13,7 +13,7 @@ func _initialize() -> void:
 	gs.food = 1000
 	var b: Battle = Battle.new()
 	b.setup(f, gs)
-	fails += _check(b.squads.size() == 1 and b.squads[1]["kind"] == Balance.U_GUARD and b.squad_units(1).size() == Balance.HQ_GUARDS and b.squad_units(1)[0].home == f.hq, "시작 경비병 2명이 1번 분대, 집은 도시")
+	fails += _check(b.squads.size() == 1 and b.squads[1]["kind"] == Balance.U_GUARD and b.squad_units(1).size() == Balance.HQ_GUARDS and b.squad_units(1)[0].home == f.free_cell(f.hq) and not f.is_passable(f.hq), "시작 경비병 2명이 1번 분대, 집은 도시 옆 빈 칸")
 	var bar: Vector2i = Vector2i(7, 6)
 	fails += _check(not b.queue_squad(bar, "melee"), "병영이 없으면 생산할 수 없다")
 	f.build(Balance.BARRACKS, bar)
@@ -40,7 +40,7 @@ func _initialize() -> void:
 	fails += _check(not b.squads.has(2), "30초 전에는 나오지 않는다")
 	for _i in 10:
 		b.tick(0.1)
-	fails += _check(b.squads.has(2) and b.squads[2]["kind"] == Balance.U_GUARD and b.squad_units(2).size() == 3 and b.squad_units(2)[0].home == bar and not b.queues.has(bar), "30초 뒤 2번 분대: 경비병 3명, 집은 병영")
+	fails += _check(b.squads.has(2) and b.squads[2]["kind"] == Balance.U_GUARD and b.squad_units(2).size() == 3 and b.squad_units(2)[0].home == f.free_cell(bar) and not b.queues.has(bar), "30초 뒤 2번 분대: 경비병 3명, 집은 병영 옆 빈 칸")
 	# 병종은 생산을 시작할 때의 병영 레벨
 	f.upgrade(bar)
 	b.queue_squad(bar, "melee")
@@ -66,7 +66,7 @@ func _initialize() -> void:
 	var g0: int = gs.gold
 	var f0: int = gs.food
 	fails += _check(b.squad_units(2).size() == 2 and b.reinforce_site(2) == bar and b.reinforce_cost(2) == Vector2i(10, 5), "1명이 죽으면 병영 곁에서 충원 가능 (10G · 식량 5)")
-	fails += _check(b.reinforce(2) and b.squad_units(2).size() == 3 and gs.gold == g0 - 10 and gs.food == f0 - 5 and b.squad_units(2)[2].home == bar, "충원하면 정원이 차고 집을 이어받는다")
+	fails += _check(b.reinforce(2) and b.squad_units(2).size() == 3 and gs.gold == g0 - 10 and gs.food == f0 - 5 and b.squad_units(2)[2].home == f.free_cell(bar), "충원하면 정원이 차고 집을 이어받는다")
 	fails += _check(not b.reinforce(2), "정원이 차 있으면 충원하지 않는다")
 	b.squad_units(2)[0].hp = 0.0
 	b.tick(0.1)

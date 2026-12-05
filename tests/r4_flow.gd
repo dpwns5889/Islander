@@ -37,7 +37,7 @@ func _initialize() -> void:
 	main.select_settler(s)
 	main._refresh_hud()
 	fails += _check(main.selected_settler == s and main.selected_squads.is_empty() and main.found_button.visible, "개척자를 고르면 분대 선택이 풀리고 '도시 세우기'가 보인다")
-	fails += _check(main.found_button.disabled and "건물" in main.found_button.tooltip_text and not main.found_with_settler(), "도시 칸에서는 못 세운다: 비활성과 이유 (%s)" % main.found_button.tooltip_text)
+	fails += _check(main.found_button.disabled and "4칸" in main.found_button.tooltip_text and not main.found_with_settler(), "도시 옆 칸에서는 못 세운다: 비활성과 이유 (%s)" % main.found_button.tooltip_text)
 	main.select_squad(1)
 	fails += _check(main.selected_settler == null and main.selected_squads == [1], "숫자키로 분대를 고르면 개척자 선택이 풀린다")
 	main.select_settler(s)
