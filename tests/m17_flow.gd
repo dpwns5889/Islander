@@ -18,8 +18,8 @@ func _initialize() -> void:
 	var empty_ok: bool = true
 	var some_empty: bool = false
 	for list: VBoxContainer in main.dropdown_lists: # 보이는 건물이 없을 때만 안내 문구가 보인다
-		var shown: bool = list.get_children().any(func(n: Node) -> bool: return n is Button and (n as Button).visible)
-		var label: Label = list.get_child(list.get_child_count() - 1) as Label
+		var label: Button = list.get_child(list.get_child_count() - 1) as Button
+		var shown: bool = list.get_children().any(func(n: Node) -> bool: return n != label and (n as Button).visible)
 		empty_ok = empty_ok and label.text == "연구 시 새로운 건물이 해금됩니다" and label.visible == not shown
 		some_empty = some_empty or not shown
 	fails += _check(empty_ok and some_empty, "해금된 건물이 없는 목록에만 해금 안내 문구")
