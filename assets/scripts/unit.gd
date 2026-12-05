@@ -57,9 +57,9 @@ func setup(k: int, mult: float) -> void:
 	ranged = d.get("ranged", false)
 	var mat: ShaderMaterial = Toon.material(d["color"])
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	if k == Balance.U_SHIP or k == Balance.U_BOAT:
+	if k == Balance.U_SHIP or k == Balance.U_BOAT or Balance.WARSHIP_KINDS.has(k):
 		var bm: BoxMesh = BoxMesh.new()
-		bm.size = Vector3(0.9, 0.28, 0.45) if k == Balance.U_SHIP else Vector3(0.65, 0.2, 0.38)
+		bm.size = Vector3(0.9, 0.28, 0.45) if k == Balance.U_SHIP else (Vector3(0.8, 0.32, 0.4) if Balance.WARSHIP_KINDS.has(k) else Vector3(0.65, 0.2, 0.38))
 		mi.mesh = bm
 		base_y = 0.15
 	else:

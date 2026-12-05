@@ -20,6 +20,9 @@ const FARMSTEAD: int = 16 ## 농장 (밭의 진화)
 const FISH_VILLAGE: int = 17 ## 어촌 (낚시터의 진화)
 const SMELTER: int = 18 ## 제련소 (광산의 진화)
 const FORTRESS: int = 19 ## 요새 (방어탑의 진화)
+const SMITHY: int = 20 ## 대장간: 같은 영역 병영 병사 강화 (기획서 5.1.2)
+const LIGHTHOUSE: int = 21 ## 등대: 시야, 해적선 알림
+const SHIPYARD: int = 22 ## 조선소: 전함 생산 (물 위)
 const MAX_LEVEL: int = 3
 const EVOLVE_COST_RATE: float = 0.7 ## 기존 레벨 3 건물을 진화시키는 비용: 진화 건물 건설 비용의 이 비율 (기획서 5.2.1)
 
@@ -42,13 +45,16 @@ const BUILDINGS: Dictionary = {
 	FARMSTEAD: {"name": "농장", "cost": 50, "hp": 60, "tech": "crop_rotation", "sand": false, "sea": false, "color": Color(0.5, 0.75, 0.25)},
 	FISH_VILLAGE: {"name": "어촌", "cost": 50, "hp": 60, "tech": "compass", "sand": true, "sea": false, "on_water": true, "color": Color(0.1, 0.45, 0.7)},
 	SMELTER: {"name": "제련소", "cost": 120, "hp": 120, "tech": "furnace", "sand": false, "sea": false, "mountain_only": true, "color": Color(0.7, 0.4, 0.3)},
+	SMITHY: {"name": "대장간", "cost": 50, "hp": 60, "tech": "bronze", "sand": true, "sea": false, "color": Color(0.4, 0.25, 0.2)},
+	LIGHTHOUSE: {"name": "등대", "cost": 50, "hp": 40, "tech": "compass", "sand": true, "sea": true, "color": Color(0.95, 0.95, 0.85)},
+	SHIPYARD: {"name": "조선소", "cost": 60, "hp": 60, "tech": "shipbuilding", "sand": true, "sea": false, "on_water": true, "color": Color(0.5, 0.35, 0.2)},
 	FORTRESS: {"name": "요새", "cost": 80, "hp": 200, "tech": "siege", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
 }
 
 ## 건설 메뉴 카테고리 (아래에서 위로 펼쳐지는 드롭다운). 진화 건물은 목록에 없고 진화로만 얻는다 (기획서 5.2.1, 7.2)
 const CATEGORIES: Array = [
 	{"name": "생산", "ids": [HOUSE, FARM, FISHERY, MINE]},
-	{"name": "군사·해상", "ids": [BARRACKS, PORT, TOWER]}, # 사격장은 보류: 원거리 분대도 병영이 만든다 (기획서 5.1)
+	{"name": "군사·해상", "ids": [BARRACKS, PORT, TOWER, SMITHY, SHIPYARD, LIGHTHOUSE]}, # 사격장은 보류: 원거리 분대도 병영이 만든다 (기획서 5.1)
 	{"name": "상업", "ids": [MARKET, TRADING_POST]},
 	{"name": "과학", "ids": [LIBRARY, OBSERVATORY]},
 ]
@@ -67,12 +73,16 @@ const U_SPEAR: int = 10 ## 창병
 const U_LONGBOW: int = 11 ## 장궁병
 const U_ARBALEST: int = 12 ## 쇠뇌병
 const U_SETTLER: int = 13 ## 개척자: 공격하지 않고 정착해 도시가 된다 (기획서 4장)
+const U_GALLEY: int = 14 ## 전함: 갤리선 (조선소 레벨 1) (기획서 6장)
+const U_DROMON: int = 15 ## 전함: 드로몬 (레벨 2)
+const U_CARRACK: int = 16 ## 전함: 캐럭 (레벨 3)
+const WARSHIP_KINDS: Array[int] = [U_GALLEY, U_DROMON, U_CARRACK] ## 바다로만 다니는 아군 전함
 const ENEMY_KINDS: Array[int] = [U_PIRATE, U_CROSSBOW, U_AXE, U_SHIELD, U_CAPTAIN]
 const SOLDIER_KINDS: Array[int] = [U_GUARD, U_SPEAR, U_PIKE, U_ARCHER, U_LONGBOW, U_ARBALEST, U_SETTLER] ## 아군 유닛 (개척자도 병사 목록에 든다)
 const UNITS: Dictionary = {
 	U_GUARD: {"name": "경비병", "hp": 30.0, "atk": 5.0, "speed": 1.5, "reach": 0.7, "color": Color(0.2, 0.4, 1.0)},
 	U_PIRATE: {"name": "해적", "hp": 25.0, "atk": 2.0, "speed": 1.2, "reach": 0.7, "color": Color(0.15, 0.05, 0.1)},
-	U_SHIP: {"name": "해적선", "hp": 1.0, "atk": 0.0, "speed": 2.0, "reach": 0.7, "color": Color(0.45, 0.3, 0.15)},
+	U_SHIP: {"name": "해적선", "hp": 60.0, "atk": 0.0, "speed": 2.0, "reach": 0.7, "color": Color(0.45, 0.3, 0.15)},
 	U_BOAT: {"name": "보트", "hp": 1.0, "atk": 0.0, "speed": 2.5, "reach": 0.7, "color": Color(0.85, 0.75, 0.55)},
 	U_ARCHER: {"name": "궁수", "hp": 20.0, "atk": 3.0, "speed": 1.5, "reach": 2.0, "ranged": true, "color": Color(0.2, 0.75, 0.3)},
 	U_SPEAR: {"name": "창병", "hp": 40.0, "atk": 6.0, "speed": 1.5, "reach": 0.7, "color": Color(0.3, 0.55, 1.0)},
@@ -80,6 +90,9 @@ const UNITS: Dictionary = {
 	U_LONGBOW: {"name": "장궁병", "hp": 25.0, "atk": 4.0, "speed": 1.5, "reach": 2.5, "ranged": true, "color": Color(0.3, 0.85, 0.4)},
 	U_ARBALEST: {"name": "쇠뇌병", "hp": 25.0, "atk": 6.0, "speed": 1.5, "reach": 2.5, "ranged": true, "color": Color(0.1, 0.6, 0.45)},
 	U_SETTLER: {"name": "개척자", "hp": 20.0, "atk": 0.0, "speed": 1.5, "reach": 0.7, "color": Color(0.95, 0.85, 0.3)},
+	U_GALLEY: {"name": "갤리선", "hp": 60.0, "atk": 4.0, "speed": 3.0, "reach": 2.0, "ranged": true, "color": Color(0.55, 0.75, 0.95)},
+	U_DROMON: {"name": "드로몬", "hp": 90.0, "atk": 6.0, "speed": 3.0, "reach": 2.0, "ranged": true, "color": Color(0.35, 0.6, 0.95)},
+	U_CARRACK: {"name": "캐럭", "hp": 130.0, "atk": 8.0, "speed": 3.0, "reach": 2.0, "ranged": true, "color": Color(0.15, 0.4, 0.9)},
 	U_CROSSBOW: {"name": "석궁수", "hp": 18.0, "atk": 3.0, "speed": 1.1, "reach": 1.8, "ranged": true, "color": Color(0.55, 0.15, 0.3)},
 	U_AXE: {"name": "도끼병", "hp": 40.0, "atk": 4.0, "speed": 1.2, "reach": 0.7, "color": Color(0.45, 0.1, 0.1)},
 	U_SHIELD: {"name": "방패병", "hp": 100.0, "atk": 2.0, "speed": 0.9, "reach": 0.7, "color": Color(0.3, 0.3, 0.35)},
@@ -120,6 +133,7 @@ const HQ_GUARDS: int = 2 ## 시작 경비병 수. 첫 도시를 세울 때 한 �
 const SQUADS: Dictionary = {
 	"melee": {"name": "근접 분대", "units": [U_GUARD, U_SPEAR, U_PIKE], "count": 3, "gold": 30, "food": 15, "reinforce": [10, 5]},
 	"ranged": {"name": "원거리 분대", "units": [U_ARCHER, U_LONGBOW, U_ARBALEST], "count": 2, "gold": 30, "food": 10, "tech": "archery", "reinforce": [15, 5]},
+	"naval": {"name": "전함", "units": [U_GALLEY, U_DROMON, U_CARRACK], "count": 1, "gold": 40, "food": 10, "tech": "shipbuilding", "building": SHIPYARD, "naval": true, "reinforce": [0, 0]}, ## 1척, 충원 없음 (기획서 6장)
 }
 const SQUAD_TIME: float = 30.0 ## 한 분대 생산 시간(게임 초)
 const SQUAD_QUEUE: int = 3 ## 병영마다 대기열 칸 수
@@ -353,6 +367,10 @@ const MASONRY_HP_MULT: float = 1.1 ## 석공: 건물·도시 최대 체력
 const CONSTRUCTION_TIME_MULT: float = 0.8 ## 건축: 공사 시간
 const SIEGE_TOWER_ATK_MULT: float = 1.25 ## 공성 기계: 방어탑·요새 공격
 const ARCH_REPAIR_MULT: float = 0.7 ## 아치 구조: 수리비
+const RAMMING_ATK_MULT: float = 1.25 ## 충각: 전함 공격
+const WARSHIP_SEARCH: int = 6 ## 땅 칸에 이동 명령을 내리면 이 거리(칸) 안의 가장 가까운 물 칸으로 간다
+const SMITHY_BONUS_LV: Array[float] = [1.1, 1.15, 1.2] ## 대장간: 같은 영역 병영 병사 체력·공격 배율 (기획서 5.1.2)
+const LIGHTHOUSE_VISION_LV: Array[float] = [6.0, 8.0, 10.0] ## 등대 시야 반경(칸)
 
 
 ## 건물 id를 to_level로 올리는 데 필요한 연구, 없으면 "" (기획서 5.2)
@@ -505,6 +523,13 @@ static func effect_text(id: int, level: int, techs: Dictionary = {}) -> String:
 		return "물 위에 설치 · 식량 +%d~%d (이어진 물가가 넓을수록)" % [fishing_food(0, level, id), fishing_food(FISH_CAP, level, id)]
 	if id == TRADING_POST:
 		return "%d분마다 거래 NPC 방문 · 유물 %d골드 · 1개만" % [roundi(TRADE_INTERVAL / 60.0), RELIC_PRICE]
+	if id == SMITHY:
+		return "같은 도시 영역 병영의 병사 체력·공격 +%d%%" % roundi((SMITHY_BONUS_LV[i] - 1.0) * 100.0)
+	if id == SHIPYARD:
+		var w: Dictionary = UNITS[SQUADS["naval"]["units"][i]]
+		return "물 위에 설치 · 전함 생산: %s (체력 %d, 공격 %d)" % [w["name"], roundi(w["hp"]), roundi(w["atk"])]
+	if id == LIGHTHOUSE:
+		return "시야 %d칸 · 해적선 접근 알림" % roundi(LIGHTHOUSE_VISION_LV[i])
 	if is_tower(id):
 		return "해적 자동 공격 %d · 사거리 %s칸" % [roundi(tower_atk(id, level)), str(tower_range(id, level))]
 	return ""

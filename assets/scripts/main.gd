@@ -24,8 +24,8 @@ var research_buttons: Dictionary = {} ## 연구 id → 버튼
 var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상세 창에 표시) (기획서 5.4)
 var tech_detail: RichTextLabel
 var tech_do_button: Button
-const TECH_W: float = 140.0 ## 트리 버튼 너비
-const TECH_PITCH: float = 170.0 ## 열 간격
+const TECH_W: float = 100.0 ## 트리 버튼 너비
+const TECH_PITCH: float = 116.0 ## 열 간격 (7열이 상세 창과 함께 화면에 들어가게)
 const TECH_ROW: float = 44.0 ## 줄 간격 (갈래마다 두 줄) (기획서 5.4)
 const TECH_H: float = 36.0 ## 트리 버튼 높이
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
@@ -73,6 +73,7 @@ var found_button: Button ## 고른 개척자의 "도시 세우기"
 var settler_button: Button ## 도시 패널의 개척자 생산·취소
 var _tap_n: int = 0 ## 숫자키 두 번 누르기 판정
 var minimap_panel: PanelContainer ## 오른쪽 아래 미니맵 (기획서 7.2)
+var _lighthouse_seen: Dictionary = {} ## 등대가 이미 알린 해적선 (배마다 한 번) (기획서 5.1.2)
 var minimap: TextureRect
 var _mini_img: Image
 var _mini_terrain: Image ## 지형만 그린 미니맵 바탕 (지형은 판 중에 바뀌지 않는다)
@@ -327,7 +328,7 @@ func _build_ui() -> void:
 	# 가운데: 연구 패널 (갈래 6개 × 두 줄, 38개, 문명5식) (기획서 5.4)
 	var rbox: VBoxContainer = VBoxContainer.new()
 	var rtitle: Label = Label.new()
-	rtitle.text = "연구 — 연구를 고르면 오른쪽에 자세한 내용이 나옵니다 (연구 후 취소 없음)"
+	rtitle.text = "연구 — 고르면 오른쪽에 내용이 나옵니다 (취소 없음)"
 	rbox.add_child(rtitle)
 	# 문명5식 연구 화면: 열은 왼쪽에서 오른쪽, 선행 연구에서 후속 연구로 선을 긋는다 (기획서 5.4)
 	var tree: Control = Control.new()
@@ -343,7 +344,7 @@ func _build_ui() -> void:
 	tree.draw.connect(_draw_tech_lines)
 	# 오른쪽: 고른 연구의 자세한 내용과 연구 버튼
 	var detail: VBoxContainer = VBoxContainer.new()
-	detail.custom_minimum_size = Vector2(300, 0)
+	detail.custom_minimum_size = Vector2(260, 0)
 	tech_detail = RichTextLabel.new()
 	tech_detail.bbcode_enabled = true
 	tech_detail.fit_content = false
@@ -1466,7 +1467,7 @@ func _refresh_research() -> void:
 	if GameState.has_tech(selected_tech):
 		tech_do_button.text = "연구 완료"
 	elif not can:
-		tech_do_button.text = "연구할 수 없음 (선행 연구나 포인트 부족)"
+		tech_do_button.text = "선행·포인트 부족"
 	else:
 		tech_do_button.text = "연구하기 (%d점)" % cost
 	tech_do_button.disabled = GameState.has_tech(selected_tech) or not can
@@ -1509,16 +1510,17 @@ func _refresh_squads() -> void:
 		else:
 			settler_button.text = "개척자 생산 %dG · 식량 %d (%d초)" % [cost.x, cost.y, int(Balance.SETTLER_TIME)]
 			settler_button.disabled = not battle.can_settler(selected_cell)
-	var barracks: bool = upgrade_panel.visible and field.buildings.get(selected_cell, 0) == Balance.BARRACKS
+	var prod_bid: int = field.buildings.get(selected_cell, 0) if upgrade_panel.visible else 0 # 병영·조선소 (기획서 5.1.2, 6장)
+	var barracks: bool = prod_bid == Balance.BARRACKS or prod_bid == Balance.SHIPYARD
 	for type: String in squad_prod_buttons:
 		var pb: Button = squad_prod_buttons[type]
 		var sq: Dictionary = Balance.SQUADS[type]
 		var price: Vector2i = battle.squad_price(type)
-		pb.visible = barracks
-		if not barracks:
+		pb.visible = prod_bid == sq.get("building", Balance.BARRACKS)
+		if not pb.visible:
 			continue
 		var kind: int = sq["units"][field.levels[selected_cell] - 1]
-		pb.text = "%s(%s %d명) %dG · 식량 %d" % [sq["name"], Balance.UNITS[kind]["name"], battle.squad_size(type), price.x, price.y]
+		pb.text = "%s(%s %d%s) %dG · 식량 %d" % [sq["name"], Balance.UNITS[kind]["name"], battle.squad_size(type), "척" if sq.has("naval") else "명", price.x, price.y]
 		pb.disabled = not battle.can_queue(selected_cell, type)
 		pb.tooltip_text = ""
 		if sq.has("tech") and not GameState.has_tech(sq["tech"]):
@@ -1657,13 +1659,27 @@ func _refresh_hud() -> void:
 	status.text = (_note + "\n" if _note != "" else "") + s
 
 
-## 도시 영역과 유닛(분대·개척자) 주변을 밝힌다 (기획서 3장)
+## 도시 영역과 유닛(분대·개척자)·등대 주변을 밝힌다. 등대 범위에 처음 들어온 해적선은 알린다 (기획서 3장, 5.1.2)
 func _explore() -> void:
 	for h in field.territory_of:
 		field.reveal_cells(field.territory_of[h])
+	var lights: Dictionary = field.lighthouses()
+	for c: Vector2i in lights:
+		field.reveal(c, lights[c])
 	if battle == null:
 		return
-	for u in battle.soldiers:
+	for k: Variant in _lighthouse_seen.keys(): # 가라앉거나 떠난 배는 지운다
+		if not is_instance_valid(k):
+			_lighthouse_seen.erase(k)
+	for s: Unit in battle.ships:
+		if _lighthouse_seen.has(s):
+			continue
+		for c: Vector2i in lights:
+			if Vector2(field.world_to_cell(s.position) - c).length() <= lights[c]:
+				_lighthouse_seen[s] = true
+				_note = "등대: 해적선 접근"
+				break
+	for u in battle.soldiers + battle.warships:
 		field.reveal(field.world_to_cell(u.position), Balance.VISION_RANGE + (Balance.CARTOGRAPHY_VISION if GameState.has_tech("cartography") else 0.0)) # 지도 제작 (기획서 5.4)
 
 
@@ -1711,7 +1727,7 @@ func _refresh_minimap() -> void:
 		for r: Vector2i in field.ruins:
 			_mini_img.set_pixelv(r - field.bounds.position, Color(1.0, 0.9, 0.3))
 	if battle != null:
-		for u in battle.soldiers:
+		for u in battle.soldiers + battle.warships:
 			_mini_dot(u, Color(0.3, 0.95, 1.0))
 		for u in battle.pirates + battle.ships:
 			if u.visible:
