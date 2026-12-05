@@ -6,12 +6,12 @@ func _initialize() -> void:
 	var fails: int = 0
 	# 진화 표: 해금 연구·건설 비용·진화 비용
 	var rows: Array = [
-		[Balance.LIBRARY, Balance.LAB, "astronomy", 80, 56],
+		[Balance.LIBRARY, Balance.LAB, "education", 80, 56],
 		[Balance.HOUSE, Balance.MANSION, "currency", 40, 28],
-		[Balance.FARM, Balance.FARMSTEAD, "windmill", 50, 35],
-		[Balance.FISHERY, Balance.FISH_VILLAGE, "waterwheel", 50, 35],
+		[Balance.FARM, Balance.FARMSTEAD, "crop_rotation", 50, 35],
+		[Balance.FISHERY, Balance.FISH_VILLAGE, "compass", 50, 35],
 		[Balance.MINE, Balance.SMELTER, "furnace", 120, 84],
-		[Balance.TOWER, Balance.FORTRESS, "engineering", 80, 56],
+		[Balance.TOWER, Balance.FORTRESS, "siege", 80, 56],
 	]
 	for r in rows:
 		var to: int = r[1]

@@ -19,7 +19,7 @@ static func capture(main: Node) -> Dictionary:
 	for c: Vector2i in f.hqs: # 세운 순서 = 도시 번호 (기획서 5.3)
 		cities.append({"c": _v2(c), "hp": f.hqs[c], "lv": f.hq_level.get(c, 1), "food": f.hq_food.get(c, 0), "terr": _cells(f.territory_of.get(c, {}).keys())})
 	var units: Array = []
-	for arr: Array[Unit] in [b.soldiers, b.pirates, b.ships, b.boats]:
+	for arr: Array[Unit] in [b.soldiers, b.pirates, b.ships, b.boats, b.warships]:
 		for u in arr:
 			if u.hp > 0.0:
 				units.append(_unit(u))

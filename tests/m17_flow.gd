@@ -13,7 +13,7 @@ func _initialize() -> void:
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
 	gs.gold = 1000
 	# 군사·해상 카테고리에 방어탑이 있다
-	fails += _check(main.dropdown_lists[1].get_child_count() == 3 and main.build_buttons.has(Balance.TOWER) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사·해상 목록: 병영·항구·방어탑 (사격장 보류)")
+	fails += _check(main.dropdown_lists[1].get_child_count() == 6 and main.build_buttons.has(Balance.TOWER) and main.build_buttons.has(Balance.SHIPYARD) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사·해상 목록: 병영·항구·방어탑·대장간·조선소·등대 (사격장 보류)")
 	main._toggle_category(1)
 	var wall: Vector2i = Vector2i(-1, -1) # 방어탑을 지을 땅 칸
 	for c in main.field.cells:
@@ -24,12 +24,13 @@ func _initialize() -> void:
 	main.set_build(Balance.TOWER)
 	fails += _check(not main._build_ok(wall) and main.build_buttons[Balance.TOWER].disabled, "궁술 전에는 방어탑 잠김")
 	gs.research_points = 5
-	fails += _check(main.research("toolmaking") and main.research("archery"), "궁술 연구")
+	fails += _check(main.research("settlement") and main.research("toolmaking") and main.research("archery"), "궁술 연구")
 	main._refresh_hud()
 	fails += _check(not main.build_buttons[Balance.TOWER].disabled, "궁술 뒤에는 방어탑 해금")
 	main.set_build(Balance.TOWER)
 	fails += _check(Instant.build(main, wall) and main.field.buildings[wall] == Balance.TOWER and gs.gold == 960, "방어탑 40골드, 빈 땅에 바로 설치")
 	main.select_building(wall)
+	gs.researched["fortification"] = true # 방어탑 레벨 2 (기획서 5.2)
 	fails += _check(Instant.upgrade(main) and main.field.levels[wall] == 2 and "공격 6" in main.upgrade_effect.text, "방어탑 레벨 2: " + main.upgrade_effect.text)
 	# 적 예고: 종류별 인원과 새 적 안내
 	gs.wave = 5

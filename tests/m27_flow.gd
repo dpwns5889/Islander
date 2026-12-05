@@ -11,6 +11,8 @@ func _initialize() -> void:
 	await process_frame
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
+	for t: String in ["settlement", "measures"]: # 강화 잠금 연구 (기획서 5.2)
+		gs.researched[t] = true
 	gs.gold = 1000
 	var cell: Vector2i = Vector2i(-1, -1)
 	main.set_build(Balance.HOUSE)

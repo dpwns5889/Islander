@@ -33,6 +33,8 @@ func _initialize() -> void:
 	await process_frame
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
+	for t: String in ["settlement"]: # 강화 잠금 연구 (기획서 5.2)
+		gs.researched[t] = true
 	gs.gold = 1000
 	var f: Field = main.field
 	# 시작 조각 모양이 무작위라 지형 제한을 거치지 않고 영역 안 땅 두 칸에 바로 짓는다

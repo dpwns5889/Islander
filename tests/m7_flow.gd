@@ -12,6 +12,8 @@ func _initialize() -> void:
 	var gs: Node = root.get_node("GameState")
 	fails += _check(gs.gold == 50, "시작 골드 50")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
+	for t: String in ["settlement", "measures"]: # 강화 잠금 연구 (기획서 5.2)
+		gs.researched[t] = true
 	var cell: Vector2i = Vector2i(-1, -1)
 	main.set_build(Balance.HOUSE)
 	for c in main.field.cells:

@@ -21,8 +21,8 @@ func _initialize() -> void:
 			break
 	fails += _check(built and main.field.buildings.values().has(Balance.PORT), "항구는 연구 없이 지을 수 있다")
 	gs.research_points = 40
-	fails += _check(not main.research("mining") and main.research("toolmaking") and main.research("mining") and gs.research_points == 38, "도구 → 채광 연구")
-	# 철기 제작 전에는 병영 레벨 3 강화를 못 한다
+	fails += _check(not main.research("mining") and main.research("settlement") and main.research("toolmaking") and main.research("mining") and gs.research_points == 37, "정착 → 도구 → 채광 연구")
+	# 병영 레벨 2는 청동 주조, 레벨 3은 철기 제작 (기획서 5.2)
 	main.set_build(Balance.BARRACKS)
 	var barracks: Vector2i = Vector2i(-1, -1)
 	for c in main.field.cells:
@@ -31,13 +31,20 @@ func _initialize() -> void:
 			break
 	main.set_build(0)
 	gs.gold = 1000
-	fails += _check(main.select_building(barracks) and Instant.upgrade(main), "병영 레벨 2 강화")
+	fails += _check(main.select_building(barracks) and not Instant.upgrade(main), "청동 주조 전에는 레벨 2 강화 불가")
+	main._refresh_hud()
+	fails += _check(main.upgrade_button.disabled and "청동 주조" in main.upgrade_button.tooltip_text, "레벨업 버튼 툴팁에 필요 연구: " + main.upgrade_button.tooltip_text)
+	fails += _check(main.research("bronze") and Instant.upgrade(main), "청동 주조 뒤 병영 레벨 2 강화")
 	fails += _check(not Instant.upgrade(main), "철기 제작 전에는 레벨 3 강화 불가")
 	fails += _check(main.research("ironwork") and Instant.upgrade(main) and main.field.levels[barracks] == 3, "철기 제작 뒤에는 레벨 3 강화")
 	# 공학: 레벨업 비용 할인, 건설비는 그대로
-	fails += _check(main.research("tools") and main.research("waterwheel") and main.research("engineering"), "농기구·물레방아·공학 연구")
+	var path: Array[String] = ["tools", "irrigation", "waterwheel", "masonry", "construction", "archery", "fortification", "engineering"]
+	var all_ok: bool = true
+	for id: String in path:
+		all_ok = main.research(id) and all_ok
+	fails += _check(all_ok, "공학까지 연구")
 	fails += _check(main._cost_of(Balance.HOUSE) == 20 and gs.upgrade_discounted(20) == 16, "공학: 건설 20, 레벨업 20 → 16골드")
-	fails += _check(main.research("math") and main.research("currency") and main.research("commerce"), "수학·화폐·상업 연구")
+	fails += _check(main.research("math") and main.research("measures") and main.research("currency") and main.research("commerce"), "수학·도량형·화폐·상업 연구")
 	main.set_build(0)
 	main._toggle_research()
 	fails += _check(main.research_panel.visible, "연구 패널이 열린다")
