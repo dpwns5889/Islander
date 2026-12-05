@@ -42,7 +42,7 @@ var _mult: float = 1.0 ## 다음에 나올 해적선이 태울 적의 배율
 var target_city: Vector2i = NO_CELL ## 마지막 웨이브의 목표 도시: 해적선은 이 도시에서 가장 가까운 가장자리에서 나온다 (기획서 6장)
 var squads: Dictionary = {} ## 분대 번호(1~9) → {"type": "melee"/"ranged", "kind": 병종, "size": 정원} (기획서 6장)
 var settler_jobs: Dictionary = {} ## 도시 칸 → {"left": 남은 생산 시간, "cost": 낸 비용} (도시마다 한 번에 1명) (기획서 4장)
-var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left": 남은 생산 시간}], 맨 앞만 만든다
+var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left": 남은 생산 시간, "gold"·"food": 낸 비용, "size": 인원}], 맨 앞만 만든다
 
 
 ## 첫 도시를 세운 뒤 한 번 부른다: 시작 경비병(첫 도시가 집)과 이미 있는 항구의 보트 (기획서 2장)
@@ -87,8 +87,8 @@ func add_port(c: Vector2i) -> void:
 
 ## 웨이브 w가 온다: 적을 해적선에 태워 2초 안에 내보내고, 병영 정원을 채운다. 앞 웨이브가 남아 있어도 된다 (기획서 2장, 6장)
 func launch_wave(w: int) -> void:
-	_queue.append_array(Balance.enemy_queue(w, gs.run_seed))
-	_ships_left += Balance.ship_count(w, gs.run_seed)
+	_queue.append_array(Balance.enemy_queue(w, gs.run_seed, gs.has_relic("bounty")))
+	_ships_left += Balance.ship_count(w, gs.run_seed, gs.has_relic("bounty"))
 	_ship_gap = Balance.SHIP_SPAWN_TIME / maxi(_ships_left, 1)
 	_ship_timer = 0.0
 	_mult = Balance.enemy_mult(field.hqs.size())
@@ -147,20 +147,34 @@ func squad_units(n: int) -> Array[Unit]:
 	return out
 
 
+## 분대 생산 비용 (골드, 식량). 징병관의 북이 있으면 ×1.5 올림 (기획서 5.7)
+func squad_price(type: String) -> Vector2i:
+	var sq: Dictionary = Balance.SQUADS[type]
+	var m: float = Balance.RELIC_DRUM_COST_MULT if gs.has_relic("war_drum") else 1.0
+	return Vector2i(ceili(sq["gold"] * m), ceili(sq["food"] * m))
+
+
+## 새 분대 인원. 징병관의 북이 있으면 +1 (기획서 5.7)
+func squad_size(type: String) -> int:
+	return Balance.SQUADS[type]["count"] + (Balance.RELIC_DRUM_EXTRA if gs.has_relic("war_drum") else 0)
+
+
 ## 병영 c에 분대 생산을 넣는다: 대기열 3칸, 상한, 연구, 비용 (기획서 6장)
 func can_queue(c: Vector2i, type: String) -> bool:
 	var sq: Dictionary = Balance.SQUADS[type]
-	return field.buildings.get(c, 0) == Balance.BARRACKS and not field.is_building(c) and (queues.get(c, []) as Array).size() < Balance.SQUAD_QUEUE 		and squad_count() < squad_cap() and (not sq.has("tech") or gs.has_tech(sq["tech"])) 		and gs.gold >= sq["gold"] and gs.food >= sq["food"]
+	var price: Vector2i = squad_price(type)
+	return field.buildings.get(c, 0) == Balance.BARRACKS and not field.is_building(c) and (queues.get(c, []) as Array).size() < Balance.SQUAD_QUEUE 		and squad_count() < squad_cap() and (not sq.has("tech") or gs.has_tech(sq["tech"])) 		and gs.gold >= price.x and gs.food >= price.y
 
 
 func queue_squad(c: Vector2i, type: String) -> bool:
 	if not can_queue(c, type):
 		return false
 	var sq: Dictionary = Balance.SQUADS[type]
-	gs.spend(sq["gold"], sq["food"])
+	var price: Vector2i = squad_price(type)
+	gs.spend(price.x, price.y)
 	if not queues.has(c):
 		queues[c] = []
-	(queues[c] as Array).append({"type": type, "kind": sq["units"][field.levels[c] - 1], "left": Balance.SQUAD_TIME})
+	(queues[c] as Array).append({"type": type, "kind": sq["units"][field.levels[c] - 1], "left": Balance.SQUAD_TIME, "gold": price.x, "food": price.y, "size": squad_size(type)})
 	return true
 
 
@@ -170,7 +184,7 @@ func cancel_squad(c: Vector2i, i: int) -> bool:
 	if i < 0 or i >= q.size():
 		return false
 	var sq: Dictionary = Balance.SQUADS[q[i]["type"]]
-	gs.add(sq["gold"], sq["food"])
+	gs.add(q[i].get("gold", sq["gold"]), q[i].get("food", sq["food"])) # 넣을 때 낸 비용 (옛 저장은 기본 비용)
 	q.remove_at(i)
 	if q.is_empty():
 		queues.erase(c)
@@ -190,7 +204,7 @@ func _queue_tick(dt: float) -> void:
 			queues[c].pop_front()
 			if (queues[c] as Array).is_empty():
 				queues.erase(c)
-			_new_squad(item["type"], item["kind"], Balance.SQUADS[item["type"]]["count"], c)
+			_new_squad(item["type"], item["kind"], item.get("size", Balance.SQUADS[item["type"]]["count"]), c)
 
 
 ## 비어 있는 가장 작은 번호로 분대를 만들고 병사를 cell에 낸다. 병영에서 나온 병사는 병영 체력에 비례해 약하다 (기획서 5.2.2, 6장)

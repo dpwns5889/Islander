@@ -245,19 +245,28 @@ const TRADE_FIRST_DELAY: float = 120.0 ## 교역소를 지은 뒤 거래 NPC가 
 const TRADE_INTERVAL: float = 360.0 ## 그 뒤 방문 간격(초)
 const TRADE_STAY: float = 60.0 ## 한 번 오면 머무는 시간(초)
 const RELIC_PRICE: int = 500 ## 교역 NPC에게 유물 하나를 사는 골드 (방문당 1개) (기획서 5.6)
-## 유물: 판 끝까지 유지되는 보너스. 이름은 임시, color는 아이콘이 없을 때의 칸 색 (기획서 5.7)
+## 유물: 판 끝까지 유지되는 보너스. grade는 RELIC_GRADE_NAMES 번호. 이름은 임시, color는 아이콘이 없을 때의 칸 색 (기획서 5.7)
 const RELICS: Dictionary = {
-	"gold_pouch": {"name": "금화 주머니", "desc": "생산 골드 +10%", "color": Color(0.85, 0.7, 0.2)},
-	"horn": {"name": "풍요의 뿔", "desc": "생산 식량 +10%", "color": Color(0.45, 0.7, 0.25)},
-	"scroll": {"name": "고대 두루마리", "desc": "생산 틱마다 연구수치 +1", "color": Color(0.55, 0.4, 0.75)},
-	"banner": {"name": "전사의 깃발", "desc": "모든 병사 공격 +10%", "color": Color(0.8, 0.25, 0.2)},
-	"amulet": {"name": "수호의 부적", "desc": "모든 병사 체력 +10%", "color": Color(0.25, 0.5, 0.85)},
-	"hawk_eye": {"name": "매의 눈", "desc": "방어탑·요새 사거리 +0.5칸", "color": Color(0.6, 0.55, 0.45)},
-	"wall_stone": {"name": "성벽의 돌", "desc": "건물·도시 최대 체력 +15%", "color": Color(0.5, 0.5, 0.55)},
-	"hammer": {"name": "장인의 망치", "desc": "건설·레벨업·진화 시간 -20%", "color": Color(0.7, 0.45, 0.25)},
-	"tools_kit": {"name": "수리공의 도구", "desc": "수리비 -30%", "color": Color(0.35, 0.6, 0.55)},
-	"compass": {"name": "항해 나침반", "desc": "아군 이동속도 +10%", "color": Color(0.2, 0.65, 0.8)},
+	"gold_pouch": {"grade": 0, "name": "금화 주머니", "desc": "생산 골드 +10%", "color": Color(0.85, 0.7, 0.2)},
+	"horn": {"grade": 0, "name": "풍요의 뿔", "desc": "생산 식량 +10%", "color": Color(0.45, 0.7, 0.25)},
+	"scroll": {"grade": 1, "name": "고대 두루마리", "desc": "생산 틱마다 연구수치 +1", "color": Color(0.55, 0.4, 0.75)},
+	"banner": {"grade": 1, "name": "전사의 깃발", "desc": "모든 병사 공격 +10%", "color": Color(0.8, 0.25, 0.2)},
+	"amulet": {"grade": 1, "name": "수호의 부적", "desc": "모든 병사 체력 +10%", "color": Color(0.25, 0.5, 0.85)},
+	"hawk_eye": {"grade": 0, "name": "매의 눈", "desc": "방어탑·요새 사거리 +0.5칸", "color": Color(0.6, 0.55, 0.45)},
+	"wall_stone": {"grade": 0, "name": "성벽의 돌", "desc": "건물·도시 최대 체력 +15%", "color": Color(0.5, 0.5, 0.55)},
+	"hammer": {"grade": 1, "name": "장인의 망치", "desc": "건설·레벨업·진화 시간 -20%", "color": Color(0.7, 0.45, 0.25)},
+	"tools_kit": {"grade": 0, "name": "수리공의 도구", "desc": "수리비 -30%", "color": Color(0.35, 0.6, 0.55)},
+	"compass": {"grade": 0, "name": "항해 나침반", "desc": "아군 이동속도 +10%", "color": Color(0.2, 0.65, 0.8)},
+	"bounty": {"grade": 2, "name": "해적의 현상금", "desc": "웨이브 적 +20%, 생산 골드 +40%", "color": Color(0.75, 0.15, 0.3)},
+	"war_drum": {"grade": 2, "name": "징병관의 북", "desc": "분대 비용 +50%, 분대 인원 +1", "color": Color(0.55, 0.3, 0.15)},
 }
+const RELIC_GRADE_NAMES: Array[String] = ["일반", "희귀", "전설"] ## 유물 등급 (기획서 5.7)
+const RELIC_GRADE_WEIGHTS: Array[float] = [0.6, 0.3, 0.1] ## 교역 NPC에서 등급이 나올 비율. 유적지는 희귀까지만
+const RUIN_RELIC_MAX_GRADE: int = 1
+const RELIC_BOUNTY_BUDGET_MULT: float = 1.2 ## 해적의 현상금: 웨이브 예산 ×1.2 (선장 제외, 반올림)
+const RELIC_BOUNTY_GOLD_MULT: float = 1.4
+const RELIC_DRUM_COST_MULT: float = 1.5 ## 징병관의 북: 분대 생산 비용 ×1.5 (올림)
+const RELIC_DRUM_EXTRA: int = 1 ## 징병관의 북: 분대 인원 +1
 const RELIC_GOLD_MULT: float = 1.1
 const RELIC_FOOD_MULT: float = 1.1
 const RELIC_RESEARCH: int = 1
@@ -466,7 +475,7 @@ static func wave_budget(wave: int) -> int:
 
 ## 웨이브의 적 구성: 종류 → 인원. 보스 라운드는 선장을 먼저 넣고, 총 전투력(예산)이 다 찰 때까지 그 웨이브에 나올 수 있는 종류를 무작위로 뽑는다.
 ## 같은 (run_seed, 웨이브)는 항상 같은 결과라서 준비 단계 예고와 전투가 일치한다 (기획서 6장)
-static func enemy_composition(wave: int, run_seed: int = 0) -> Dictionary:
+static func enemy_composition(wave: int, run_seed: int = 0, bounty: bool = false) -> Dictionary:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, wave])
 	var kinds: Array[int] = [U_PIRATE]
@@ -474,7 +483,7 @@ static func enemy_composition(wave: int, run_seed: int = 0) -> Dictionary:
 		if ENEMY_FIRST_WAVE[k] <= wave:
 			kinds.append(k)
 	var n: Dictionary = {}
-	var left: int = wave_budget(wave)
+	var left: int = roundi(wave_budget(wave) * RELIC_BOUNTY_BUDGET_MULT) if bounty else wave_budget(wave) # 해적의 현상금 (기획서 5.7)
 	for k in kinds: # 새 종류는 처음 몇 웨이브 동안 최소 1명
 		if wave < ENEMY_FIRST_WAVE.get(k, 0) + NEW_KIND_GUARANTEE and ENEMY_POWER[k] <= left:
 			n[k] = 1
@@ -505,27 +514,27 @@ static func enemy_composition(wave: int, run_seed: int = 0) -> Dictionary:
 
 
 ## 웨이브의 적 총 인원
-static func pirate_count(wave: int, run_seed: int = 0) -> int:
+static func pirate_count(wave: int, run_seed: int = 0, bounty: bool = false) -> int:
 	var total: int = 0
-	var comp: Dictionary = enemy_composition(wave, run_seed)
+	var comp: Dictionary = enemy_composition(wave, run_seed, bounty)
 	for k in comp:
 		total += comp[k]
 	return total
 
 
 ## 웨이브 구성의 총 전투력 점수 (선장 포함)
-static func wave_power(wave: int, run_seed: int = 0) -> int:
+static func wave_power(wave: int, run_seed: int = 0, bounty: bool = false) -> int:
 	var p: int = 0
-	var comp: Dictionary = enemy_composition(wave, run_seed)
+	var comp: Dictionary = enemy_composition(wave, run_seed, bounty)
 	for k in comp:
 		p += ENEMY_POWER[k] * comp[k]
 	return p
 
 
 ## 해적선에 태우는 순서(강한 적이 먼저)로 늘어놓은 적 종류 목록
-static func enemy_queue(wave: int, run_seed: int = 0) -> Array[int]:
+static func enemy_queue(wave: int, run_seed: int = 0, bounty: bool = false) -> Array[int]:
 	var q: Array[int] = []
-	var comp: Dictionary = enemy_composition(wave, run_seed)
+	var comp: Dictionary = enemy_composition(wave, run_seed, bounty)
 	for kind in comp:
 		for i in comp[kind]:
 			q.append(kind)
@@ -542,8 +551,8 @@ static func new_enemy_kinds(wave: int) -> Array[int]:
 
 
 ## 해적선은 한 척에 최대 PIRATES_PER_SHIP명을 태운다 (기획서 6장)
-static func ship_count(wave: int, run_seed: int = 0) -> int:
-	return ceili(pirate_count(wave, run_seed) / float(PIRATES_PER_SHIP))
+static func ship_count(wave: int, run_seed: int = 0, bounty: bool = false) -> int:
+	return ceili(pirate_count(wave, run_seed, bounty) / float(PIRATES_PER_SHIP))
 
 
 ## 개척자 비용 (골드, 식량): 기본 × (1 + 0.5 × (도시 수 − 1)), 반올림 (기획서 4장)
