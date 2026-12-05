@@ -27,7 +27,7 @@ var tech_detail: RichTextLabel
 var tech_do_button: Button
 const TECH_W: float = 100.0 ## 트리 버튼 너비
 const TECH_PITCH: float = 140.0 ## 열 간격. 버튼 사이 틈으로 꺾은선이 지나간다
-const TECH_ROW: float = 90.0 ## 줄 간격 (최대 4줄). 줄 사이가 선 통로다 (기획서 5.4)
+const TECH_ROW: float = 80.0 ## 줄 간격 (최대 5줄). 줄 사이가 선 통로다 (기획서 5.4)
 const TECH_H: float = 36.0 ## 트리 버튼 높이
 const TECH_PANEL_MARGIN: Vector2 = Vector2(0.08, 0.1) ## 연구 화면 바깥 여백(화면 비율). 가로 84%·세로 80% 크기 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
@@ -1595,7 +1595,7 @@ func _refresh_hud() -> void:
 	stats.text = "골드 %d (+%d/분) · 식량 %d (+%d/분) · 연구포인트 %d (%d/%d, +%d/분)   " % [GameState.gold, roundi(inc.x * per_min), GameState.food, roundi(inc.y * per_min), GameState.research_points, GameState.research_progress, Balance.research_threshold(GameState.research_gained), roundi(field.research_income(GameState.researched) * per_min)]
 	for id in build_buttons:
 		var bb: Button = build_buttons[id]
-		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1, GameState.researched)]
+		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1)]
 		bb.visible = _unlocked(id) # 해금되지 않은 건물은 목록에 보이지 않는다 (기획서 7.2)
 		bb.disabled = GameState.gold < _cost_of(id)
 	for list: VBoxContainer in dropdown_lists:
@@ -1671,7 +1671,7 @@ func _refresh_hud() -> void:
 		var bid: int = field.buildings[selected_cell]
 		var lv: int = field.levels[selected_cell]
 		upgrade_title.text = "%s Lv %d" % [Balance.BUILDINGS[bid]["name"], lv]
-		upgrade_effect.text = Balance.effect_text(bid, lv, GameState.researched)
+		upgrade_effect.text = Balance.effect_text(bid, lv)
 		if bid == Balance.TRADING_POST and not field.is_post_open(selected_cell):
 			upgrade_effect.text += "\n⚠ 물가가 막혀 NPC가 오지 못합니다"
 		if bid == Balance.FISHERY or bid == Balance.FISH_VILLAGE: # 이 낚시터의 실제 생산량
@@ -1679,7 +1679,7 @@ func _refresh_hud() -> void:
 		if field.can_upgrade(selected_cell):
 			var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(bid, lv + 1))
 			upgrade_button.text = "레벨 %d로 강화 %dG" % [lv + 1, cost]
-			upgrade_button.tooltip_text = "다음 레벨: " + Balance.effect_text(bid, lv + 1, GameState.researched)
+			upgrade_button.tooltip_text = "다음 레벨: " + Balance.effect_text(bid, lv + 1)
 			upgrade_button.disabled = GameState.gold < cost or _upgrade_locked(selected_cell)
 			if _upgrade_locked(selected_cell):
 				upgrade_button.tooltip_text = "필요 연구: " + Balance.TECHS[_upgrade_need(selected_cell)]["name"]
@@ -1687,7 +1687,7 @@ func _refresh_hud() -> void:
 			var to: int = Balance.evolve_to(bid)
 			var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to))
 			upgrade_button.text = "진화: %s %dG" % [Balance.BUILDINGS[to]["name"], ecost]
-			upgrade_button.tooltip_text = "진화 후 레벨 1: " + Balance.effect_text(to, 1, GameState.researched)
+			upgrade_button.tooltip_text = "진화 후 레벨 1: " + Balance.effect_text(to, 1)
 			upgrade_button.disabled = GameState.gold < ecost or not _can_evolve(selected_cell)
 			if not _can_evolve(selected_cell):
 				upgrade_button.tooltip_text = "필요 연구: " + Balance.TECHS[Balance.BUILDINGS[to]["tech"]]["name"]

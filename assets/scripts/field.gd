@@ -963,7 +963,7 @@ func performance(c: Vector2i) -> float:
 func repair_cost(c: Vector2i) -> int:
 	if hp_ratio(c) >= 1.0:
 		return 0
-	var rm: float = (Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0) * (Balance.ARCH_REPAIR_MULT if techs.has("arch") else 1.0) # 수리공의 도구·아치 구조 (기획서 5.4, 5.7)
+	var rm: float = (Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0) # 수리공의 도구 (기획서 5.7)
 	if hqs.has(c):
 		return Balance.repair_price(Balance.HQ_REPAIR_COST * rm, hp_ratio(c))
 	return Balance.repair_price(Balance.invested(buildings[c], levels[c]) * Balance.REPAIR_RATE * rm, hp_ratio(c))
@@ -1233,9 +1233,9 @@ func research_income(techs: Dictionary = {}) -> int:
 		if not _counts(c, Vector2i(-999, -999)):
 			continue
 		if buildings[c] == Balance.LIBRARY:
-			sci += (Balance.LIBRARY_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
+			sci += Balance.LIBRARY_RESEARCH_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.LAB:
-			sci += (Balance.LAB_RESEARCH_LV[levels[c] - 1] + Balance.science_bonus(techs)) * performance(c)
+			sci += Balance.LAB_RESEARCH_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.OBSERVATORY:
 			sci += Balance.OBSERVATORY_RESEARCH_LV[levels[c] - 1] * performance(c)
 	n += sci * (Balance.PRINTING_SCIENCE_MULT if techs.has("printing") else 1.0) # 인쇄술 (기획서 5.4)

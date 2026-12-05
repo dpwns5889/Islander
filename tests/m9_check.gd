@@ -5,13 +5,13 @@ extends SceneTree
 func _initialize() -> void:
 	var fails: int = 0
 	# 테크트리 구조: 13개, 비용은 열 번호(1~4점), 선행은 모두 존재하는 연구 (문명5식)
-	fails += _check(Balance.TECHS.size() == 38, "연구 38개")
+	fails += _check(Balance.TECHS.size() == 35, "연구 35개")
 	var total: int = 0
 	for id in Balance.TECHS:
 		total += Balance.tech_cost(id)
 		for pre: String in Balance.tech_prereqs(id):
 			fails += _check(Balance.TECHS.has(pre) and Balance.TECHS[pre]["col"] < Balance.TECHS[id]["col"], "%s 선행 %s는 앞 열" % [id, pre])
-	fails += _check(total == 38, "전부 연구하면 38점 (%d)" % total)
+	fails += _check(total == 35, "전부 연구하면 35점 (%d)" % total)
 	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["archery", "ironwork"], "공통 연구 정착, 선행이 둘인 연구")
 	# 연구: 포인트와 선행 조건
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
