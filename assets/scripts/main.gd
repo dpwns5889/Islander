@@ -221,6 +221,13 @@ func _build_ui() -> void:
 			b.pressed.connect(_on_build_button.bind(id))
 			build_buttons[id] = b
 			list.add_child(b)
+		var empty: Button = Button.new() # 해금된 건물이 없을 때만 보인다. 건설 버튼과 같은 모양, 누를 수 없음. 목록의 마지막 자식 (기획서 7.2)
+		empty.text = "연구 시 새로운 건물이 해금됩니다"
+		empty.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		empty.custom_minimum_size.x = 380
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		empty.focus_mode = Control.FOCUS_NONE
+		list.add_child(empty)
 		dropdown_lists.append(list)
 		drop_box.add_child(list)
 	minimap = TextureRect.new()
@@ -1578,9 +1585,11 @@ func _refresh_hud() -> void:
 	for id in build_buttons:
 		var bb: Button = build_buttons[id]
 		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1, GameState.researched)]
-		var need: String = Balance.BUILDINGS[id].get("tech", "")
-		bb.tooltip_text = "" if _unlocked(id) or need == "" or GameState.has_tech(need) else "필요 연구: " + Balance.TECHS[need]["name"]
-		bb.disabled = not _unlocked(id) or GameState.gold < _cost_of(id)
+		bb.visible = _unlocked(id) # 해금되지 않은 건물은 목록에 보이지 않는다 (기획서 7.2)
+		bb.disabled = GameState.gold < _cost_of(id)
+	for list: VBoxContainer in dropdown_lists:
+		var empty: Button = list.get_child(list.get_child_count() - 1) as Button
+		empty.visible = not list.get_children().any(func(n: Node) -> bool: return n != empty and (n as Button).visible)
 	trade_button.visible = npc_present
 	trade_button.text = "교역 NPC 방문! (남은 %d초)" % ceili(maxf(npc_leave_time - game_time, 0.0))
 	for tid in trade_buttons:
