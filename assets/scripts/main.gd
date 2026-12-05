@@ -28,6 +28,7 @@ const TECH_W: float = 100.0 ## 트리 버튼 너비
 const TECH_PITCH: float = 116.0 ## 열 간격 (7열이 상세 창과 함께 화면에 들어가게)
 const TECH_ROW: float = 44.0 ## 줄 간격 (갈래마다 두 줄) (기획서 5.4)
 const TECH_H: float = 36.0 ## 트리 버튼 높이
+const TECH_VISIBLE_COLS: int = 4 ## 연구 화면에 한 번에 보이는 열 수 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
 var research_toggle: Button
 var stats: Label
@@ -342,6 +343,11 @@ func _build_ui() -> void:
 		tree.add_child(tb)
 	tech_lines = tree
 	tree.draw.connect(_draw_tech_lines)
+	# 한 번에 TECH_VISIBLE_COLS열만 보이고 좌우로 스크롤한다. 세로 스크롤이 없어 휠도 좌우로 민다 (기획서 5.4)
+	var tree_scroll: ScrollContainer = ScrollContainer.new()
+	tree_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tree_scroll.custom_minimum_size = Vector2(TECH_VISIBLE_COLS * TECH_PITCH - (TECH_PITCH - TECH_W), 0)
+	tree_scroll.add_child(tree)
 	# 오른쪽: 고른 연구의 자세한 내용과 연구 버튼
 	var detail: VBoxContainer = VBoxContainer.new()
 	detail.custom_minimum_size = Vector2(260, 0)
@@ -355,7 +361,7 @@ func _build_ui() -> void:
 	detail.add_child(tech_do_button)
 	var body: HBoxContainer = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
-	body.add_child(tree)
+	body.add_child(tree_scroll)
 	body.add_child(detail)
 	rbox.add_child(body)
 	var rclose: Button = Button.new()
@@ -785,6 +791,8 @@ func select_building(c: Vector2i) -> bool:
 
 func _toggle_research() -> void:
 	research_panel.visible = not research_panel.visible
+	if battle != null:
+		battle.speed_scale = _speed() # 연구 화면이 열려 있으면 시간이 멈춘다 (기획서 5.4)
 	_refresh_hud()
 
 
@@ -913,7 +921,7 @@ func _build_ok(c: Vector2i) -> bool:
 
 ## 지금 배속. 일시정지면 0 (기획서 2장)
 func _speed() -> float:
-	return 0.0 if paused or over else float(Balance.BATTLE_SPEEDS[battle_speed_index])
+	return 0.0 if paused or over or research_panel.visible else float(Balance.BATTLE_SPEEDS[battle_speed_index])
 
 
 ## 웨이브 부르기: 다음 웨이브를 바로 부르고 남은 시간만큼 골드를 받는다 (기획서 2장)
@@ -1244,7 +1252,7 @@ func _pan_camera(motion: Vector2) -> void:
 
 ## 마우스가 화면 가장자리에 있으면 그 방향으로 카메라를 옮긴다 (기획서 7.2)
 func _edge_pan(delta: float) -> void:
-	if not edge_pan or not get_window().has_focus():
+	if not edge_pan or research_panel.visible or not get_window().has_focus():
 		return
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var mp: Vector2 = get_viewport().get_mouse_position()
@@ -1344,6 +1352,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pause_menu != null: # 메뉴가 열려 있으면 게임 화면 입력을 막는다. Esc는 메뉴를 닫는다 (기획서 7.4)
 		if key == KEY_ESCAPE and pause_menu.visible and not event.is_echo():
 			close_pause_menu()
+		return
+	if research_panel.visible: # 연구 화면이 열려 있으면 카메라·맵 입력을 막는다. Esc는 닫는다 (기획서 5.4)
+		if key == KEY_ESCAPE and not event.is_echo():
+			_toggle_research()
+		_pressing = false
 		return
 	if key == KEY_P and not event.is_echo(): # 도트 화면 켜고 끄기 (기획서 7.2)
 		pixel.set_enabled(not pixel.enabled)

@@ -48,10 +48,18 @@ func _initialize() -> void:
 	main.set_build(0)
 	main._toggle_research()
 	fails += _check(main.research_panel.visible, "연구 패널이 열린다")
+	fails += _check(main._speed() == 0.0, "연구 패널이 열려 있으면 게임 시간이 멈춘다")
+	var zoom_before: float = main._zoom
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	main._unhandled_input(wheel)
+	fails += _check(main._zoom == zoom_before, "연구 패널이 열려 있으면 휠로 줌이 바뀌지 않는다")
 	main.select_tech("tools")
 	fails += _check(main.selected_tech == "tools" and Balance.TECHS["tools"]["desc"] in main.tech_detail.text and Balance.TECHS["tools"]["desc"] not in main.research_buttons["tools"].text, "연구를 고르면 상세 창에 효과, 트리 버튼에는 효과 없음")
 	main._toggle_research()
 	fails += _check(not main.research_panel.visible, "연구 패널이 닫힌다")
+	fails += _check(main._speed() > 0.0, "연구 패널을 닫으면 시간이 다시 흐른다")
 	# 전투를 돌리면 연구 효과(단련, 상업)가 적용된 채로 끝난다
 	main.research("archery") # 이미 했으므로 무시되어야 한다
 	main.call_wave()
