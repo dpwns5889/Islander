@@ -20,6 +20,7 @@ var upgrade_button: Button
 var repair_button: Button ## 고른 건물·본부 수리 (기획서 5.2.2)
 var repair_all_button: Button
 var research_panel: PanelContainer
+var research_shade: ColorRect ## 연구 창 뒤 화면 전체를 덮어 다른 UI를 누르지 못하게 한다 (기획서 5.4)
 var research_buttons: Dictionary = {} ## 연구 id → 버튼
 var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상세 창에 표시) (기획서 5.4)
 var tech_detail: RichTextLabel
@@ -385,7 +386,13 @@ func _build_ui() -> void:
 	research_panel.add_theme_stylebox_override("panel", sb)
 	research_panel.add_child(rbox)
 	research_panel.visible = false
-	layer.add_child(research_panel)
+	research_shade = ColorRect.new()
+	research_shade.color = Color(0, 0, 0, 0.4)
+	research_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	research_shade.visible = false
+	layer.add_child(research_shade)
+	research_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	research_shade.add_child(research_panel)
 	research_panel.anchor_left = TECH_PANEL_MARGIN.x # 앵커로 화면 비율을 따른다 (창 크기가 바뀌어도)
 	research_panel.anchor_right = 1.0 - TECH_PANEL_MARGIN.x
 	research_panel.anchor_top = TECH_PANEL_MARGIN.y
@@ -802,6 +809,9 @@ func select_building(c: Vector2i) -> bool:
 
 func _toggle_research() -> void:
 	research_panel.visible = not research_panel.visible
+	research_shade.visible = research_panel.visible
+	if research_shade.visible:
+		research_shade.move_to_front() # 나중에 만든 패널보다 위에 그린다
 	if battle != null:
 		battle.speed_scale = _speed() # 연구 화면이 열려 있으면 시간이 멈춘다 (기획서 5.4)
 	_refresh_hud()
