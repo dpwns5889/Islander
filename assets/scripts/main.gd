@@ -25,9 +25,10 @@ var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상�
 var tech_detail: RichTextLabel
 var tech_do_button: Button
 const TECH_W: float = 100.0 ## 트리 버튼 너비
-const TECH_PITCH: float = 116.0 ## 열 간격 (7열이 상세 창과 함께 화면에 들어가게)
-const TECH_ROW: float = 44.0 ## 줄 간격 (갈래마다 두 줄) (기획서 5.4)
+const TECH_PITCH: float = 140.0 ## 열 간격. 버튼 사이 틈으로 꺾은선이 지나간다
+const TECH_ROW: float = 90.0 ## 줄 간격 (최대 4줄). 줄 사이가 선 통로다 (기획서 5.4)
 const TECH_H: float = 36.0 ## 트리 버튼 높이
+const TECH_PANEL_MARGIN: Vector2 = Vector2(0.08, 0.1) ## 연구 화면 바깥 여백(화면 비율). 가로 84%·세로 80% 크기 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
 var research_toggle: Button
 var stats: Label
@@ -325,7 +326,7 @@ func _build_ui() -> void:
 	upgrade_panel.add_child(up)
 	upgrade_panel.visible = false
 	layer.add_child(upgrade_panel)
-	# 가운데: 연구 패널 (갈래 6개 × 두 줄, 38개, 문명5식) (기획서 5.4)
+	# 가운데: 연구 패널 (최대 4줄, 38개, 문명5식) (기획서 5.4)
 	var rbox: VBoxContainer = VBoxContainer.new()
 	var rtitle: Label = Label.new()
 	rtitle.text = "연구 — 고르면 오른쪽에 내용이 나옵니다 (취소 없음)"
@@ -342,6 +343,13 @@ func _build_ui() -> void:
 		tree.add_child(tb)
 	tech_lines = tree
 	tree.draw.connect(_draw_tech_lines)
+	# 트리가 넘치면 좌우로 스크롤한다. 세로 스크롤이 없어 휠도 좌우로 민다. 트리는 세로 가운데 (기획서 5.4)
+	var tree_scroll: ScrollContainer = ScrollContainer.new()
+	tree_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tree_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tree_center: CenterContainer = CenterContainer.new()
+	tree_center.add_child(tree)
+	tree_scroll.add_child(tree_center)
 	# 오른쪽: 고른 연구의 자세한 내용과 연구 버튼
 	var detail: VBoxContainer = VBoxContainer.new()
 	detail.custom_minimum_size = Vector2(260, 0)
@@ -354,8 +362,9 @@ func _build_ui() -> void:
 	tech_do_button.pressed.connect(func() -> void: research(selected_tech))
 	detail.add_child(tech_do_button)
 	var body: HBoxContainer = HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 20)
-	body.add_child(tree)
+	body.add_child(tree_scroll)
 	body.add_child(detail)
 	rbox.add_child(body)
 	var rclose: Button = Button.new()
@@ -370,9 +379,10 @@ func _build_ui() -> void:
 	research_panel.add_child(rbox)
 	research_panel.visible = false
 	layer.add_child(research_panel)
-	research_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	research_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	research_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	research_panel.anchor_left = TECH_PANEL_MARGIN.x # 앵커로 화면 비율을 따른다 (창 크기가 바뀌어도)
+	research_panel.anchor_right = 1.0 - TECH_PANEL_MARGIN.x
+	research_panel.anchor_top = TECH_PANEL_MARGIN.y
+	research_panel.anchor_bottom = 1.0 - TECH_PANEL_MARGIN.y
 	# 가운데: 교역 NPC 거래 창. 닫아도 NPC가 있는 동안 버튼으로 다시 열 수 있다 (기획서 5.6)
 	var tbox: VBoxContainer = VBoxContainer.new()
 	var ttitle: Label = Label.new()
@@ -785,6 +795,8 @@ func select_building(c: Vector2i) -> bool:
 
 func _toggle_research() -> void:
 	research_panel.visible = not research_panel.visible
+	if battle != null:
+		battle.speed_scale = _speed() # 연구 화면이 열려 있으면 시간이 멈춘다 (기획서 5.4)
 	_refresh_hud()
 
 
@@ -913,7 +925,7 @@ func _build_ok(c: Vector2i) -> bool:
 
 ## 지금 배속. 일시정지면 0 (기획서 2장)
 func _speed() -> float:
-	return 0.0 if paused or over else float(Balance.BATTLE_SPEEDS[battle_speed_index])
+	return 0.0 if paused or over or research_panel.visible else float(Balance.BATTLE_SPEEDS[battle_speed_index])
 
 
 ## 웨이브 부르기: 다음 웨이브를 바로 부르고 남은 시간만큼 골드를 받는다 (기획서 2장)
@@ -1244,7 +1256,7 @@ func _pan_camera(motion: Vector2) -> void:
 
 ## 마우스가 화면 가장자리에 있으면 그 방향으로 카메라를 옮긴다 (기획서 7.2)
 func _edge_pan(delta: float) -> void:
-	if not edge_pan or not get_window().has_focus():
+	if not edge_pan or research_panel.visible or not get_window().has_focus():
 		return
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var mp: Vector2 = get_viewport().get_mouse_position()
@@ -1345,6 +1357,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key == KEY_ESCAPE and pause_menu.visible and not event.is_echo():
 			close_pause_menu()
 		return
+	if research_panel.visible: # 연구 화면이 열려 있으면 카메라·맵 입력을 막는다. Esc는 닫는다 (기획서 5.4)
+		if key == KEY_ESCAPE and not event.is_echo():
+			_toggle_research()
+		_pressing = false
+		return
 	if key == KEY_P and not event.is_echo(): # 도트 화면 켜고 끄기 (기획서 7.2)
 		pixel.set_enabled(not pixel.enabled)
 		return
@@ -1420,7 +1437,7 @@ func _hq_name(h: Vector2i) -> String:
 
 
 func _tech_pos(id: String) -> Vector2:
-	return Vector2(int(Balance.TECHS[id]["col"]) * TECH_PITCH, int(Balance.TECHS[id]["row"]) * TECH_ROW)
+	return Vector2(int(Balance.TECHS[id]["col"]) * TECH_PITCH, int(Balance.TECHS[id]["row"]) * TECH_ROW + (TECH_ROW - TECH_H) / 2.0)
 
 
 ## 건물 패널의 체력·파손 설명 (기획서 5.2.2)
@@ -1436,12 +1453,31 @@ func _damage_text(c: Vector2i) -> String:
 	return text
 
 
-## 선행 연구의 오른쪽에서 후속 연구의 왼쪽으로 선을 긋는다. 선행을 마친 선은 밝게 (기획서 5.4)
+## 선행 연구에서 후속 연구로 꺾은선을 긋는다. 선은 열 사이 틈과 줄 사이 통로로만 지나 버튼을 가로지르지 않는다.
+## 마친 선행의 선은 밝게, 어두운 선 위에 그린다 (기획서 5.4)
 func _draw_tech_lines() -> void:
-	for id in Balance.TECHS:
-		for pre: String in Balance.tech_prereqs(id):
-			var col: Color = Color(0.5, 0.9, 0.5) if GameState.has_tech(pre) else Color(0.45, 0.45, 0.5)
-			tech_lines.draw_line(_tech_pos(pre) + Vector2(TECH_W, TECH_H / 2.0), _tech_pos(id) + Vector2(0, TECH_H / 2.0), col, 2.0)
+	for lit: bool in [false, true]:
+		for id in Balance.TECHS:
+			for pre: String in Balance.tech_prereqs(id):
+				if GameState.has_tech(pre) == lit:
+					tech_lines.draw_polyline(_tech_path(pre, id), Color(0.5, 0.9, 0.5) if lit else Color(0.45, 0.45, 0.5), 2.0)
+
+
+## 선행 a → 후속 b 꺾은선. 바로 옆 열이면 틈에서 한 번 꺾고, 더 멀면 b 쪽 줄 사이 통로를 따라간다 (기획서 5.4)
+func _tech_path(a: String, b: String) -> PackedVector2Array:
+	var gap: float = (TECH_PITCH - TECH_W) / 2.0
+	var from: Vector2 = _tech_pos(a) + Vector2(TECH_W, TECH_H / 2.0)
+	var to: Vector2 = _tech_pos(b) + Vector2(0, TECH_H / 2.0)
+	var pts: PackedVector2Array = [from, Vector2(from.x + gap, from.y)]
+	var ar: int = Balance.TECHS[a]["row"]
+	var br: int = Balance.TECHS[b]["row"]
+	if int(Balance.TECHS[b]["col"]) - int(Balance.TECHS[a]["col"]) > 1:
+		var ch: int = br if br > ar else (br + 1 if br < ar or br < Balance.TECH_ROWS - 1 else br) # 통로 k는 줄 k-1과 k 사이
+		pts.append(Vector2(from.x + gap, ch * TECH_ROW))
+		pts.append(Vector2(to.x - gap, ch * TECH_ROW))
+	pts.append(Vector2(to.x - gap, to.y))
+	pts.append(to)
+	return pts
 
 
 func _refresh_research() -> void:
