@@ -26,6 +26,8 @@ var _fx: Array = [] ## 방어탑 공격 선 표시 {node, t}
 var _queue: Array[int] = [] ## 아직 해적선에 태우지 않은 적 종류(강한 적이 먼저)
 var sea_nav: AStarGrid2D
 var cross_nav: AStarGrid2D ## 바다를 건너는 해적용 길찾기 (필요할 때 만든다) (기획서 6장)
+var terrain_nav: AStarGrid2D ## 건물을 무시한 땅 길찾기: 갇힌 해적이 막는 건물을 찾는다 (필요할 때 만든다) (기획서 5.1)
+var _nav_key: int = 0 ## 마지막으로 길찾기 격자를 만든 때의 건물·도시 상태 (기획서 7.3)
 var islands: Dictionary = {} ## 땅 칸 → 섬 번호
 const NO_CELL: Vector2i = Vector2i(-999, -999)
 var _ships_left: int = 0
@@ -51,9 +53,7 @@ func setup(f: Field, g: Node) -> void:
 	field = f
 	field.halted = settler_jobs # 같은 딕셔너리를 함께 본다 (기획서 4장)
 	gs = g
-	land_nav = f.nav(false)
-	enemy_nav = f.nav(false, true)
-	sea_nav = f.nav(true)
+	_rebuild_nav()
 	islands = f.island_map()
 	rng.randomize()
 	if f.hq.x >= 0: # 옛 점검처럼 도시가 이미 있으면 그 도시에 시작 경비병을 둔다
@@ -349,13 +349,14 @@ func settlers() -> Array[Unit]:
 
 ## 고른 분대(nums, 비면 모든 병사)가 클릭한 칸으로 이동한다(보트에 탄 병사 포함). 깃발 없이 한 번의 명령이다 (기획서 6장)
 func command_move(cell: Vector2i, nums: Array = []) -> void:
+	var land: Vector2i = field.free_cell(cell) # 건물·도시 칸이면 가장 가까운 빈 칸 (기획서 5.1)
 	for u in soldiers:
 		if nums.is_empty() or nums.has(u.squad):
-			u.order = cell
+			u.order = land
 	for b in boats:
 		for r in b.cargo:
 			if nums.is_empty() or nums.has(r.squad):
-				r.order = cell
+				r.order = land
 	var sea: Vector2i = _nearest_sea(cell) # 전함은 가장 가까운 물 칸으로 (기획서 6장)
 	for w in warships:
 		if (nums.is_empty() or nums.has(w.squad)) and sea != NO_CELL:
@@ -426,10 +427,21 @@ func _process(delta: float) -> void:
 		left -= step
 
 
+## 건물·도시·공사가 바뀌면 길찾기 격자를 다시 만든다: 건물은 막고 길은 싸다 (기획서 5.1, 7.3)
+func _rebuild_nav() -> void:
+	_nav_key = field.nav_key()
+	land_nav = field.nav(false)
+	enemy_nav = field.nav(false, true)
+	sea_nav = field.nav(true)
+	cross_nav = null
+
+
 func tick(dt: float) -> void:
 	if done:
 		return
 	time += dt
+	if field.nav_key() != _nav_key:
+		_rebuild_nav()
 	_queue_tick(dt)
 	_settler_tick(dt)
 	_spawn_ships(dt)
@@ -513,6 +525,7 @@ func _add_unit(kind: int, pos: Vector3, mult: float) -> Unit:
 ## 갑옷 제작은 병사 체력 +20%, 용광로는 공격 +20% (기획서 5.4)
 func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	var jitter: Vector3 = Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2)) # 한곳에서 한꺼번에 나와도 겹치지 않게
+	cell = field.free_cell(cell) # 건물·도시 칸이면 가장 가까운 빈 칸에 나온다 (기획서 5.1)
 	var u: Unit = _add_unit(kind, field.cell_to_world(cell) + jitter, 1.0)
 	if Balance.SOLDIER_KINDS.has(kind):
 		u.hp *= Balance.ARMOR_HP_MULT if gs.has_tech("armor") else 1.0
@@ -623,10 +636,30 @@ func _walk(u: Unit, goal: Vector2i, dt: float) -> void:
 			if cross_nav == null:
 				cross_nav = field.nav_cross()
 			nav = cross_nav
-		u.path = field.path(nav, field.world_to_cell(u.position), goal)
-		if u.path.is_empty() and field.world_to_cell(u.position) == goal: # 목표 칸 안이면 가운데까지 걷는다
+		var here: Vector2i = field.world_to_cell(u.position)
+		u.path = field.path(nav, here, goal)
+		if u.path.is_empty() and here == goal: # 목표 칸 안이면 가운데까지 걷는다
 			u.path = [goal]
+		elif u.path.is_empty() and Balance.ENEMY_KINDS.has(u.kind) and not _beside(here, goal):
+			_find_breach(u, here, goal)
 	_follow(u, dt)
+
+
+## a와 b가 4방향으로 붙어 있는지
+func _beside(a: Vector2i, b: Vector2i) -> bool:
+	return absi(a.x - b.x) + absi(a.y - b.y) == 1
+
+
+## 건물에 막혀 goal로 갈 길이 없는 해적: 건물을 무시한 경로에서 처음 막는 건물(도시 포함)을 부술 목표로 삼고 그 앞까지 걷는다 (기획서 5.1)
+func _find_breach(u: Unit, here: Vector2i, goal: Vector2i) -> void:
+	if terrain_nav == null:
+		terrain_nav = field.nav_terrain()
+	var route: Array[Vector2i] = field.path(terrain_nav, here, goal)
+	for i in route.size():
+		if not field.is_passable(route[i]):
+			u.breach = route[i]
+			u.path = route.slice(0, i)
+			return
 
 
 ## 사거리 밖이면 다가가고, 사거리 안이면 공격 준비가 됐는지를 돌려 준다
@@ -677,6 +710,11 @@ func _soldier_turn(u: Unit, dt: float) -> void:
 	u.waiting = false
 	if u.home.x < 0 or islands.get(u.home, -1) != u.island: # 섬이 바뀌면(보트) 내린 자리가 새 집이다
 		u.home = field.world_to_cell(u.position)
+	if not field.is_passable(u.home): # 집 칸에 건물이 들어서면 가장 가까운 빈 칸이 집이다 (기획서 5.1)
+		u.home = field.free_cell(u.home)
+	var here: Vector2i = field.world_to_cell(u.position)
+	if u.order.x < 0 and not field.is_passable(here) and u.path.is_empty(): # 서 있는 칸에 건물이 들어서면 빈 칸으로 나온다
+		u.order = field.free_cell(here)
 	# 이동 명령을 받은 병사는 그곳에 도착할 때까지 가까운 적(AGGRO_RANGE 안)만 상대하고 계속 간다. 도착하면 명령이 끝나고 그 칸이 새 집이 된다 (기획서 6장)
 	var ordered: bool = u.order.x >= 0
 	var settler: bool = u.kind == Balance.U_SETTLER
@@ -705,8 +743,9 @@ func _soldier_turn(u: Unit, dt: float) -> void:
 	var port: Vector2i = _port_on_island(u)
 	if port.x < 0:
 		return
-	if _dist(u.position, field.cell_to_world(port)) > 0.6:
-		_walk(u, port, dt)
+	var stand: Vector2i = field.free_cell(port) # 항구 칸은 막혀 있어 옆 빈 칸에서 기다린다 (기획서 5.1)
+	if _dist(u.position, field.cell_to_world(stand)) > 0.6:
+		_walk(u, stand, dt)
 		return
 	u.waiting = true
 	u.port = port
@@ -733,8 +772,8 @@ func _push_apart(units: Array[Unit], sea: bool) -> void:
 func _nudge(u: Unit, push: Vector3, sea: bool) -> void:
 	var np: Vector3 = u.position + push
 	var c: Vector2i = field.world_to_cell(np)
-	var ok: bool = (field.terrain_at(c) == Field.SEA) if sea else field.is_walkable(c)
-	if u.crossing and field.terrain_at(c) != Piece.MOUNTAIN: # 바다를 건너는 해적은 바다 칸에서도 밀린다 (기획서 6장)
+	var ok: bool = (field.terrain_at(c) == Field.SEA) if sea else field.is_passable(c) # 건물·도시 칸으로는 밀려나지 않는다 (기획서 5.1)
+	if u.crossing and field.terrain_at(c) == Field.SEA: # 바다를 건너는 해적은 바다 칸에서도 밀린다 (기획서 6장)
 		ok = true
 	if ok:
 		u.position = np
@@ -773,6 +812,18 @@ func _pirate_turn(u: Unit, dt: float) -> void:
 				best_d = d
 				tpos = w.position
 				tunit = w
+	if u.breach != NO_CELL and not field.targets().has(u.breach): # 막던 건물이 부서졌다
+		u.breach = NO_CELL
+	if tunit == null and u.breach != NO_CELL: # 갇혔으면 막는 건물부터 부순다 (기획서 5.1)
+		tpos = field.cell_to_world(u.breach)
+		tcell = u.breach
+		if _engage(u, tpos, dt, NO_CELL, Balance.BUILDING_EDGE):
+			u.cooldown = Balance.ATTACK_INTERVAL
+			u.lunge(tpos)
+			_sfx("hit")
+			if field.damage(tcell, u.atk):
+				gs.lose_share(Balance.HQ_LOSS_RATE)
+		return
 	var tower_first: bool = tunit == null # 같은 섬에 아군 병사가 없으면 방어탑부터 공격한다 (기획서 6장)
 	if tower_first:
 		tower_first = false

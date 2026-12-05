@@ -23,10 +23,13 @@ const FORTRESS: int = 19 ## 요새 (방어탑의 진화)
 const SMITHY: int = 20 ## 대장간: 같은 영역 병영 병사 강화 (기획서 5.1.2)
 const LIGHTHOUSE: int = 21 ## 등대: 시야, 해적선 알림
 const SHIPYARD: int = 22 ## 조선소: 전함 생산 (물 위)
+const ROAD: int = 23 ## 흙길: 유닛이 지나갈 수 있는 유일한 건물, 이동속도 + (기획서 5.1)
+const STONE_ROAD: int = 24 ## 돌길 (흙길의 진화)
 const MAX_LEVEL: int = 3
 const EVOLVE_COST_RATE: float = 0.7 ## 기존 레벨 3 건물을 진화시키는 비용: 진화 건물 건설 비용의 이 비율 (기획서 5.2.1)
 
 ## cost: 건설 골드, hp: 체력(M3부터), sand: 모래 위 건설 가능 여부, sea: 인접 바다 필요 여부
+## road: 길(유닛이 지나가고 해적이 노리지 않음), max_level: 최대 레벨(없으면 MAX_LEVEL), evolve_cost: 70% 규칙 대신 정한 진화 비용
 const BUILDINGS: Dictionary = {
 	HOUSE: {"name": "집", "cost": 20, "hp": 30, "sand": true, "sea": false, "evolves_to": MANSION, "model": "house", "color": Color(0.6, 0.4, 0.2)},
 	PORT: {"name": "항구", "cost": 50, "hp": 50, "sand": true, "sea": true, "color": Color(0.15, 0.25, 0.6)},
@@ -48,12 +51,14 @@ const BUILDINGS: Dictionary = {
 	SMITHY: {"name": "대장간", "cost": 50, "hp": 60, "tech": "bronze", "sand": true, "sea": false, "color": Color(0.4, 0.25, 0.2)},
 	LIGHTHOUSE: {"name": "등대", "cost": 50, "hp": 40, "tech": "compass", "sand": true, "sea": true, "color": Color(0.95, 0.95, 0.85)},
 	SHIPYARD: {"name": "조선소", "cost": 60, "hp": 60, "tech": "shipbuilding", "sand": true, "sea": false, "on_water": true, "color": Color(0.5, 0.35, 0.2)},
+	ROAD: {"name": "흙길", "cost": 10, "hp": 10, "sand": true, "sea": false, "road": true, "max_level": 1, "evolves_to": STONE_ROAD, "color": Color(0.55, 0.42, 0.28)},
+	STONE_ROAD: {"name": "돌길", "cost": 20, "hp": 10, "tech": "construction", "sand": true, "sea": false, "road": true, "max_level": 1, "evolve_cost": 20, "color": Color(0.62, 0.62, 0.6)},
 	FORTRESS: {"name": "요새", "cost": 80, "hp": 200, "tech": "siege", "sand": true, "sea": false, "color": Color(0.5, 0.55, 0.8)},
 }
 
 ## 건설 메뉴 카테고리 (아래에서 위로 펼쳐지는 드롭다운). 진화 건물은 목록에 없고 진화로만 얻는다 (기획서 5.2.1, 7.2)
 const CATEGORIES: Array = [
-	{"name": "생산", "ids": [HOUSE, FARM, FISHERY, MINE]},
+	{"name": "생산", "ids": [ROAD, HOUSE, FARM, FISHERY, MINE]},
 	{"name": "군사·해상", "ids": [BARRACKS, PORT, TOWER, SMITHY, SHIPYARD, LIGHTHOUSE]}, # 사격장은 보류: 원거리 분대도 병영이 만든다 (기획서 5.1)
 	{"name": "상업", "ids": [MARKET, TRADING_POST]},
 	{"name": "과학", "ids": [LIBRARY, OBSERVATORY]},
@@ -216,6 +221,7 @@ const START_ISLAND_PLAINS: int = 30 ## 첫 도시는 평원이 이만큼 이상�
 const FOREST_SPEED: float = 0.7 ## 숲 위 이동속도 배율 (아군·적 모두) (기획서 3장)
 const SEA_CROSS_SPEED: float = 0.4 ## 바닷길이 막혔을 때 해적이 바다 칸을 걸어 건너는 속도 배율 (기획서 6장)
 const RIVER_SPEED: float = 0.4 ## 강 위 이동속도 배율 (아군·적 모두) (기획서 3장)
+const ROAD_SPEED: Dictionary = {ROAD: 1.2, STONE_ROAD: 1.4} ## 길 위 이동속도 배율: 지형 배율 대신 쓴다 (아군·적 모두) (기획서 5.1)
 const SAND_HP_RATE: float = 0.5 ## 모래 위 건물·도시의 최대 체력 배율 (기획서 3장)
 const RIVER_FARM_BONUS: float = 0.2 ## 강과 4방향으로 닿은 밭·농장 식량 보너스 (농기구·풍차와 더한다) (기획서 3장)
 const FOREST_BUILD_RATE: float = 2.0 ## 숲 위 건설·레벨업·진화 시간 배율 (기획서 3장)
@@ -336,7 +342,7 @@ const TECHS: Dictionary = {
 	"compass": {"name": "나침반", "desc": "등대 해금, 어촌 진화", "col": 5, "row": 1, "pre": ["navigation", "astronomy"]},
 	"cartography": {"name": "지도 제작", "desc": "유닛 시야 +1칸, 남은 유적지를 미니맵에 표시", "col": 6, "row": 1, "pre": ["compass"]},
 	"masonry": {"name": "석공", "desc": "광산 레벨 2, 건물·도시 최대 체력 +10%", "col": 1, "row": 2, "pre": ["settlement"]},
-	"construction": {"name": "건축", "desc": "건설·레벨업·진화 시간 -20%", "col": 7, "row": 1, "pre": ["masonry"]},
+	"construction": {"name": "건축", "desc": "건설·레벨업·진화 시간 -20%, 돌길 진화", "col": 7, "row": 1, "pre": ["masonry"]},
 	"fortification": {"name": "축성", "desc": "방어탑 레벨 2", "col": 8, "row": 1, "pre": ["construction", "archery"]},
 	"engineering": {"name": "공학", "desc": "방어탑 레벨 3, 레벨업·진화 비용 -20%", "col": 9, "row": 1, "pre": ["fortification", "waterwheel"]},
 	"siege": {"name": "공성 기계", "desc": "요새 진화, 방어탑·요새 공격 +25%", "col": 10, "row": 1, "pre": ["engineering"]},
@@ -469,7 +475,17 @@ static func evolve_to(id: int) -> int:
 
 ## 기존 레벨 3 건물을 to 건물로 진화시키는 비용
 static func evolve_cost(to: int) -> int:
-	return roundi(BUILDINGS[to]["cost"] * EVOLVE_COST_RATE)
+	return int(BUILDINGS[to].get("evolve_cost", roundi(BUILDINGS[to]["cost"] * EVOLVE_COST_RATE)))
+
+
+## 건물의 최대 레벨: 길은 1 (기획서 5.2.1)
+static func max_level(id: int) -> int:
+	return int(BUILDINGS[id].get("max_level", MAX_LEVEL))
+
+
+## 유닛이 지나가는 길인지 (기획서 5.1)
+static func is_road(id: int) -> bool:
+	return BUILDINGS.get(id, {}).get("road", false)
 
 
 ## 다른 건물이 진화해서 되는 건물인지
@@ -530,6 +546,8 @@ static func effect_text(id: int, level: int, techs: Dictionary = {}) -> String:
 		return "물 위에 설치 · 전함 생산: %s (체력 %d, 공격 %d)" % [w["name"], roundi(w["hp"]), roundi(w["atk"])]
 	if id == LIGHTHOUSE:
 		return "시야 %d칸 · 해적선 접근 알림" % roundi(LIGHTHOUSE_VISION_LV[i])
+	if is_road(id):
+		return "이동속도 +%d%%" % roundi((ROAD_SPEED[id] - 1.0) * 100.0)
 	if is_tower(id):
 		return "해적 자동 공격 %d · 사거리 %s칸" % [roundi(tower_atk(id, level)), str(tower_range(id, level))]
 	return ""

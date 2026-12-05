@@ -25,7 +25,7 @@ func _initialize() -> void:
 	bt._ships_left = 1 # 해적선이 남아 있는 동안은 범위 밖 적에게 가지 않는다
 	bt._ship_timer = 99999.0
 	var guard: Unit = bt.soldiers[0]
-	fails += _check(guard.home == hq, "본부 수비병의 집은 본부 칸")
+	fails += _check(guard.home == f.free_cell(hq) and guard.home != hq, "본부 수비병의 집은 본부 옆 빈 칸 (도시 칸은 막힘)")
 	# 1. 멀리 있는 적: 가만히 있는다
 	var far: Unit = bt._add_unit(Balance.U_PIRATE, f.cell_to_world(hq + Vector2i(11, 0)), 1.0)
 	far.island = guard.island
