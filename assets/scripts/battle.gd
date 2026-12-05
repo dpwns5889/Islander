@@ -233,8 +233,6 @@ func _spawn_warship(n: int, c: Vector2i) -> Unit:
 	w.squad = n
 	w.home = sea
 	w.island = -1
-	if gs.has_tech("ramming"):
-		w.atk *= Balance.RAMMING_ATK_MULT
 	if gs.has_relic("compass"):
 		w.speed *= Balance.RELIC_SPEED_MULT
 	return w
@@ -283,8 +281,7 @@ func reinforce_cost(n: int) -> Vector2i:
 		return Vector2i.ZERO
 	var miss: int = squads[n]["size"] - squad_units(n).size()
 	var per: Array = Balance.SQUADS[squads[n]["type"]]["reinforce"]
-	var m: float = Balance.MEDICINE_REINFORCE_MULT if gs.has_tech("medicine") else 1.0 # 의학: 올림 (기획서 5.4)
-	return Vector2i(ceili(per[0] * miss * m), ceili(per[1] * miss * m))
+	return Vector2i(per[0] * miss, per[1] * miss)
 
 
 ## 빠진 인원을 병영에서 바로 채운다. 새 병사는 분대의 집과 명령을 이어받는다
@@ -572,9 +569,6 @@ func apply_tech(id: String) -> void:
 	if id == "navigation":
 		for b in boats:
 			b.speed *= Balance.NAVIGATION_BOAT_SPEED
-	if id == "ramming":
-		for w in warships:
-			w.atk *= Balance.RAMMING_ATK_MULT
 
 
 ## 보트 한 척에 탑승할 수 있는 병사 수: 항구 레벨로 정해진다

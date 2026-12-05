@@ -1,5 +1,5 @@
 extends SceneTree
-## 연구 확장 점검: 38개 트리 구조, 강화 잠금, 새 연구 효과 (기획서 5.2, 5.4)
+## 연구 확장 점검: 35개 트리 구조, 강화 잠금, 새 연구 효과 (기획서 5.2, 5.4)
 ## godot --headless --script tests/research_check.gd
 
 
@@ -22,8 +22,10 @@ func _initialize() -> void:
 	var spots: Dictionary = {}
 	for id: String in Balance.TECHS:
 		var k: Vector2i = Vector2i(Balance.TECHS[id]["col"], Balance.TECHS[id]["row"])
-		fails += _check(not spots.has(k), "%s 자리 겹침 %s" % [id, k])
+		fails += _check(not spots.has(k) and k.y < Balance.TECH_ROWS and k.x < Balance.TECH_COLS, "%s 자리 겹침·범위 밖 %s" % [id, k])
 		spots[k] = id
+	fails += _check(Balance.BUILDINGS[Balance.LIBRARY]["tech"] == "writing" and Balance.level_tech(Balance.LIBRARY, 2) == "philosophy" and Balance.level_tech(Balance.LIBRARY, 3) == "astronomy", "도서관: 문자 해금, 철학 레벨 2, 천문학 레벨 3")
+	fails += _check(Balance.TECH_ROWS == 5 and not Balance.TECHS.has("medicine") and not Balance.TECHS.has("ramming") and not Balance.TECHS.has("arch"), "최대 5줄, 의학·충각·아치 구조 없음")
 	# 수입 효과
 	var f: Field = _island()
 	f.build(Balance.HOUSE, Vector2i(5, 5))
@@ -33,20 +35,17 @@ func _initialize() -> void:
 	var r0: int = f.research_income()
 	fails += _check(f.research_income({"philosophy": true}) == r0 + f.hqs.size(), "철학: 도시마다 +1")
 	fails += _check(f.research_income({"printing": true}) == floori(f.hqs.size() + Balance.LIBRARY_RESEARCH_LV[0] * 1.3), "인쇄술: 과학 건물 +30%")
-	# 석공·건축·아치 구조: field.techs
+	# 석공·건축: field.techs
 	var hp0: float = f.max_hp(Vector2i(5, 5))
 	f.damage(Vector2i(5, 5), hp0 * 0.5)
-	var fix0: int = f.repair_cost(Vector2i(5, 5))
 	f.techs["masonry"] = true
-	f.techs["arch"] = true
 	f.techs["construction"] = true
 	fails += _check(is_equal_approx(f.max_hp(Vector2i(5, 5)), hp0 * 1.1), "석공: 최대 체력 +10%")
 	f.scale_hp(Balance.MASONRY_HP_MULT)
 	fails += _check(is_equal_approx(f.hp_ratio(Vector2i(5, 5)), 0.5), "석공: 체력 비율 유지")
-	fails += _check(f.repair_cost(Vector2i(5, 5)) == Balance.repair_price(Balance.invested(Balance.HOUSE, 1) * Balance.REPAIR_RATE * 0.7, 0.5), "아치 구조: 수리비 ×0.7 (%d → %d)" % [fix0, f.repair_cost(Vector2i(5, 5))])
 	f.start_job(Vector2i(7, 5), "build", 0)
 	fails += _check(is_equal_approx(f.jobs[Vector2i(7, 5)]["left"], Balance.BUILD_TIME * 0.8), "건축: 공사 8초")
-	# 전투: 군사 훈련·의학·항해술·공성 기계
+	# 전투: 군사 훈련·항해술·공성 기계
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	var f2: Field = _island()
 	var b: Battle = Battle.new()
@@ -58,9 +57,6 @@ func _initialize() -> void:
 	var n: int = b._new_squad("melee", Balance.U_GUARD, 3, f2.hq)
 	b.squad_units(n)[0].hp = 0.0
 	b._prune(b.soldiers)
-	var rc0: Vector2i = b.reinforce_cost(n)
-	gs.researched["medicine"] = true
-	fails += _check(b.reinforce_cost(n) == Vector2i(ceili(rc0.x * 0.7), ceili(rc0.y * 0.7)), "의학: 충원비 ×0.7 (%s → %s)" % [rc0, b.reinforce_cost(n)])
 	var guard: Unit = b.squad_units(n)[0]
 	var hp1: float = guard.hp
 	gs.researched["armor"] = true

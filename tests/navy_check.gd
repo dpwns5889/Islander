@@ -70,11 +70,6 @@ func _initialize() -> void:
 		b._warship_turn(w, 0.1)
 		b._prune(b.ships)
 	fails += _check(b.ships.is_empty() and b.pirates.is_empty(), "전함이 해적선을 가라앉히고, 탄 해적은 상륙하지 못한다")
-	# 충각
-	var atk0: float = w.atk
-	gs.researched["ramming"] = true
-	b.apply_tech("ramming")
-	fails += _check(is_equal_approx(w.atk, atk0 * 1.25), "충각: 전함 공격 +25%")
 	# 원거리 적만 전함을 쏜다
 	var xbow: Unit = b._add_unit(Balance.U_CROSSBOW, w.position + Vector3(1.0, 0.0, 0.0), 1.0)
 	xbow.island = -5 # 같은 섬의 병사·건물을 노리지 않게
