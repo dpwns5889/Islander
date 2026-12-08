@@ -64,13 +64,12 @@ var over: bool = false ## 패배해 판이 끝났는지
 var repairing: Dictionary = {} ## 수리 중인 건물·도시 칸 → true (5초에 걸쳐 찬다) (기획서 5.2.2)
 var layer: CanvasLayer
 var battle: Battle = null ## 첫 도시를 세우면 만들어져 판 내내 돈다
-var selected_squads: Array[int] = [] ## 숫자키·분대 줄로 고른 분대 번호 (기획서 6장)
-var squad_panel: PanelContainer ## 하단 가운데 분대 줄 (기획서 7.2)
-var squad_buttons: Array[Button] = [] ## 1~9번 분대 아이콘
-var reinforce_button: Button
-var squad_prod_buttons: Dictionary = {} ## "melee"/"ranged" → 병영 패널의 분대 생산 버튼
+var selected_units: Array[Unit] = [] ## 클릭·드래그·숫자키로 고른 아군 유닛 (기획서 6장)
+var select_panel: PanelContainer ## 하단 가운데 선택 줄 (기획서 7.2)
+var select_label: Label ## 고른 유닛의 병종별 인원
+var train_buttons: Dictionary = {} ## "melee"/"ranged"/"naval" → 병영 패널의 생산 버튼
 var queue_buttons: Array[Button] = [] ## 병영 패널의 대기열(누르면 취소)
-var selected_settler: Unit = null ## 좌클릭으로 고른 개척자. 분대 선택과 둘 중 하나만 (기획서 4장)
+var selected_settler: Unit = null ## 좌클릭으로 고른 개척자. 유닛 선택과 둘 중 하나만 (기획서 4장)
 var found_button: Button ## 고른 개척자의 "도시 세우기"
 var settler_button: Button ## 도시 패널의 개척자 생산·취소
 var _tap_n: int = 0 ## 숫자키 두 번 누르기 판정
@@ -88,11 +87,15 @@ var _yaw: float = Balance.COMBAT_YAW ## 좌우 회전(도)
 var _pan: Vector3 = Vector3.ZERO ## 화면 중앙이 맵 중심에서 옮겨 간 거리
 var _press: Vector2 = Vector2.ZERO ## 좌클릭을 누른 자리
 var _pressing: bool = false
-var _rotating: bool = false ## 좌클릭을 끌어 회전하는 중 (놓아도 클릭으로 치지 않는다)
+var _boxing: bool = false ## 좌클릭을 끌어 사각형으로 고르는 중 (놓아도 클릭으로 치지 않는다) (기획서 6장)
+var _rotating: bool = false ## 가운데 버튼을 누른 채 끌어 카메라를 돌리는 중 (기획서 7.2)
+var select_box: ReferenceRect ## 드래그 선택 사각형
+var rally_marker: MeshInstance3D ## 고른 병영의 집결지 깃발
 var edge_pan: bool = true ## 화면 가장자리 카메라 이동. 테스트·캡처는 끈다
 var _note: String = ""
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
+const UNIT_PICK: float = 14.0 ## 유닛을 클릭으로 고를 때 화면에서 이 거리(논리 픽셀) 안이면 맞힌 것으로 친다
 const RELIC_ROW: float = 44.0 ## 유물 줄 높이(칸 40 + 여백) (기획서 5.7)
 var sim_seed: int = -1 ## 점검용: 0 이상이면 맵·적 구성 시드를 이 값으로 고정한다 (tests/balance_sim.gd, 기획서 9.2)
 var map_seed: int = 0 ## 맵을 만든 시드 (저장하면 이 값으로 맵을 다시 만든다) (기획서 7.4)
@@ -151,6 +154,13 @@ func _build_world() -> void:
 	cursor.mesh = cm
 	cursor.visible = false
 	add_child(cursor)
+	rally_marker = MeshInstance3D.new() # 집결지 깃발: 가는 막대 (기획서 6장)
+	var fm: BoxMesh = BoxMesh.new()
+	fm.size = Vector3(0.06, 0.6, 0.06)
+	rally_marker.mesh = fm
+	rally_marker.material_override = Toon.material(Color(1.0, 0.85, 0.2))
+	rally_marker.visible = false
+	add_child(rally_marker)
 	_update_camera()
 
 
@@ -283,27 +293,27 @@ func _build_ui() -> void:
 	layer.add_child(side_panel)
 	side_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
 	side_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN # 글자가 늘어도 화면 아래로 잘리지 않게 위로 자란다
-	# 하단 가운데: 분대 줄. 아이콘을 누르면 고르고, Shift를 누른 채면 더한다 (기획서 6장, 7.2)
+	# 하단 가운데: 선택 줄. 고른 유닛의 병종별 인원과 개척자의 도시 세우기 (기획서 6장, 7.2)
 	var sbar: HBoxContainer = HBoxContainer.new()
-	for n in range(1, Balance.SQUAD_CAP_MAX + 1):
-		var sbtn: Button = Button.new()
-		sbtn.pressed.connect(func() -> void: select_squad(n, Input.is_key_pressed(KEY_SHIFT)))
-		squad_buttons.append(sbtn)
-		sbar.add_child(sbtn)
-	reinforce_button = Button.new()
-	reinforce_button.pressed.connect(reinforce_selected)
-	sbar.add_child(reinforce_button)
+	select_label = Label.new()
+	sbar.add_child(select_label)
 	found_button = Button.new()
 	found_button.pressed.connect(found_with_settler)
 	sbar.add_child(found_button)
-	squad_panel = PanelContainer.new()
-	squad_panel.add_child(sbar)
-	squad_panel.visible = false
-	layer.add_child(squad_panel)
-	squad_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 10)
-	squad_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	squad_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	squad_panel.offset_bottom -= 56 # 분대가 9개로 늘어도 하단 건설 메뉴와 겹치지 않게 한 줄 위에 둔다
+	select_panel = PanelContainer.new()
+	select_panel.add_child(sbar)
+	select_panel.visible = false
+	layer.add_child(select_panel)
+	select_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 10)
+	select_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	select_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	select_panel.offset_bottom -= 56 # 하단 건설 메뉴와 겹치지 않게 한 줄 위에 둔다
+	select_box = ReferenceRect.new()
+	select_box.border_color = Color(0.6, 1.0, 0.6)
+	select_box.editor_only = false
+	select_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	select_box.visible = false
+	layer.add_child(select_box)
 	# 선택한 건물의 레벨업 패널: 위치는 _place_upgrade_panel이 정한다 (기획서 7.2)
 	var up: VBoxContainer = VBoxContainer.new()
 	upgrade_title = Label.new()
@@ -319,14 +329,14 @@ func _build_ui() -> void:
 	settler_button = Button.new() # 도시: 개척자 생산 (기획서 4장)
 	settler_button.pressed.connect(toggle_settler)
 	up.add_child(settler_button)
-	var prod: HBoxContainer = HBoxContainer.new() # 병영: 분대 생산과 대기열 (기획서 6장)
-	for type: String in Balance.SQUADS:
+	var prod: HBoxContainer = HBoxContainer.new() # 병영: 유닛 생산과 대기열 (기획서 6장)
+	for type: String in Balance.TRAIN:
 		var pb: Button = Button.new()
 		pb.pressed.connect(queue_selected.bind(type))
-		squad_prod_buttons[type] = pb
+		train_buttons[type] = pb
 		prod.add_child(pb)
 	up.add_child(prod)
-	for i in Balance.SQUAD_QUEUE:
+	for i in Balance.TRAIN_QUEUE:
 		var qb: Button = Button.new()
 		qb.pressed.connect(cancel_queued.bind(i))
 		queue_buttons.append(qb)
@@ -428,7 +438,7 @@ func _build_ui() -> void:
 
 func _over_ui() -> bool:
 	var mp: Vector2 = get_viewport().get_mouse_position()
-	for c: Control in [top_panel, res_bar, wave_panel, build_panel, minimap_panel, side_panel, upgrade_panel, research_panel, dropdown_panel, trade_panel, squad_panel]:
+	for c: Control in [top_panel, res_bar, wave_panel, build_panel, minimap_panel, side_panel, upgrade_panel, research_panel, dropdown_panel, trade_panel, select_panel]:
 		if c.visible and c.get_global_rect().has_point(mp):
 			return true
 	return false
@@ -624,7 +634,7 @@ func start_battle() -> Battle:
 func _show_play_ui() -> void:
 	_explore()
 	_build_minimap()
-	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, squad_panel, wave_panel, wave_button, pause_button, speed_button]:
+	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, select_panel, wave_panel, wave_button, pause_button, speed_button]:
 		p.visible = true
 	_refresh_relics()
 
@@ -779,7 +789,7 @@ func found_start(c: Vector2i) -> bool:
 	if not field.can_start(c) or battle.settlers().is_empty():
 		return false
 	var s: Unit = battle.settlers()[0]
-	for u: Unit in [s] + battle.squad_units(1): # 개척자와 시작 경비병이 c에서 시작한 것처럼 옮긴다
+	for u: Unit in [s] + battle.army(): # 개척자와 시작 경비병이 c에서 시작한 것처럼 옮긴다
 		u.position = Vector3(field.cell_to_world(c).x, u.position.y, field.cell_to_world(c).z)
 		u.home = c
 		u.order = Vector2i(-1, -1)
@@ -1038,26 +1048,25 @@ func toggle_pause() -> void:
 	_refresh_hud()
 
 
-## 우클릭한 땅으로 병사들이 이동한다 (분대 지휘는 R3) (기획서 6장)
-## 고른 분대를 클릭한 칸으로 보낸다. 고른 분대가 없으면 아무 일도 없다 (기획서 6장)
+## 고른 유닛(또는 개척자)을 클릭한 칸으로 보낸다. 고른 것이 없으면 아무 일도 없다 (기획서 6장)
 func command_move(c: Vector2i) -> bool:
 	if battle == null or not field.is_walkable(c):
 		return false
 	c = field.free_cell(c) # 건물·도시 칸을 누르면 가장 가까운 빈 칸으로 간다 (기획서 5.1)
 	if _settler_alive():
 		selected_settler.order = c
-	elif selected_squads.is_empty():
+	elif selected_units.is_empty():
 		return false
 	else:
-		battle.command_move(c, selected_squads)
+		battle.command_move(c, selected_units)
 	_ping(c)
 	return true
 
 
-## 개척자를 고른다. 분대 선택은 풀린다 (기획서 4장)
+## 개척자를 고른다. 유닛 선택은 풀린다 (기획서 4장)
 func select_settler(u: Unit) -> void:
 	selected_settler = u
-	selected_squads.clear()
+	select_units([])
 	_refresh_hud()
 
 
@@ -1087,7 +1096,7 @@ func found_with_settler() -> bool:
 	battle.soldiers.erase(selected_settler)
 	selected_settler.queue_free()
 	selected_settler = null
-	_note = "도시 %s를 세웠습니다! 분대 수 상한 %d" % [_hq_name(c), battle.squad_cap()]
+	_note = "도시 %s를 세웠습니다! 인구 상한 %d" % [_hq_name(c), battle.pop_cap()]
 	_refresh_hud()
 	return true
 
@@ -1112,29 +1121,53 @@ func focus_city(h: Vector2i) -> void:
 	_update_camera()
 
 
-## 분대 n을 고른다. add면 고른 분대에 더하고(이미 있으면 뺀다). 0.4초 안에 같은 분대를 다시 고르면 카메라가 그 분대로 간다 (기획서 6장)
-func select_squad(n: int, add: bool = false) -> bool:
-	if battle == null or not battle.squads.has(n):
+## 유닛을 고른다. add면 지금 선택에 더한다. 개척자 선택은 풀린다 (기획서 6장)
+func select_units(units: Array, add: bool = false) -> void:
+	for u in selected_units:
+		if is_instance_valid(u):
+			u.set_selected(false)
+	var next: Array[Unit] = []
+	if add:
+		next.append_array(selected_units)
+	for u: Unit in units:
+		if not next.has(u):
+			next.append(u)
+	selected_units = next
+	for u in selected_units:
+		u.set_selected(true)
+	if not selected_units.is_empty():
+		selected_settler = null
+	_refresh_hud()
+
+
+## 고른 유닛을 부대 n으로 정한다. 그 번호의 이전 유닛은 빠진다 (기획서 6장)
+func assign_group(n: int) -> bool:
+	if battle == null or selected_units.is_empty():
 		return false
-	var now: float = Time.get_ticks_msec() / 1000.0
-	if n == _tap_n and now - _tap_time <= Balance.SQUAD_DOUBLE_TAP:
-		focus_squad(n)
-	_tap_n = n
-	_tap_time = now
-	selected_settler = null
-	if not add:
-		selected_squads = [n]
-	elif not selected_squads.has(n):
-		selected_squads.append(n)
-	elif selected_squads.size() > 1:
-		selected_squads.erase(n)
+	for u in battle.group_units(n):
+		u.squad = 0
+	for u in selected_units:
+		u.squad = n
 	_refresh_hud()
 	return true
 
 
-## 카메라를 분대 병사들의 가운데로 옮긴다
-func focus_squad(n: int) -> void:
-	var units: Array[Unit] = battle.squad_units(n)
+## 부대 n을 고른다. add면 더한다. 0.4초 안에 같은 부대를 다시 고르면 카메라가 그 부대로 간다 (기획서 6장)
+func select_group(n: int, add: bool = false) -> bool:
+	if battle == null or battle.group_units(n).is_empty():
+		return false
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if n == _tap_n and now - _tap_time <= Balance.GROUP_DOUBLE_TAP:
+		focus_group(n)
+	_tap_n = n
+	_tap_time = now
+	select_units(battle.group_units(n), add)
+	return true
+
+
+## 카메라를 부대 유닛들의 가운데로 옮긴다
+func focus_group(n: int) -> void:
+	var units: Array[Unit] = battle.group_units(n)
 	if units.is_empty():
 		return
 	var at: Vector3 = Vector3.ZERO
@@ -1145,26 +1178,41 @@ func focus_squad(n: int) -> void:
 	_update_camera()
 
 
-## 고른 분대 중 충원할 수 있는 첫 분대를 충원한다 (기획서 6장)
-func reinforce_selected() -> bool:
-	var n: int = _reinforce_target()
-	if n == 0 or not battle.reinforce(n):
+## 화면 사각형 rect 안에 보이는 아군 유닛(개척자 제외) (기획서 6장)
+func units_in_rect(rect: Rect2) -> Array[Unit]:
+	var out: Array[Unit] = []
+	if battle == null:
+		return out
+	for u in battle.soldiers + battle.warships:
+		if u.kind != Balance.U_SETTLER and rect.has_point(pixel.unproject(u.position)):
+			out.append(u)
+	return out
+
+
+## 화면 위치 at에서 가장 가까운 아군 유닛(개척자 제외, UNIT_PICK 픽셀 안), 없으면 null
+func _unit_at(at: Vector2) -> Unit:
+	var best: Unit = null
+	var best_d: float = UNIT_PICK
+	for u in units_in_rect(Rect2(at - Vector2(UNIT_PICK, UNIT_PICK), Vector2(UNIT_PICK, UNIT_PICK) * 2.0)):
+		var d: float = pixel.unproject(u.position).distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
+
+
+## 고른 병영·조선소의 집결지를 c로 정한다 (기획서 6장)
+func set_rally(c: Vector2i) -> bool:
+	if battle == null or not battle.set_rally(selected_cell, c):
 		return false
+	_ping(c)
 	_refresh_hud()
 	return true
 
 
-## 고른 분대 중 병영 2칸 안에서 충원할 수 있는 첫 분대, 없으면 0
-func _reinforce_target() -> int:
-	for n in selected_squads:
-		if battle.reinforce_site(n) != Battle.NO_CELL:
-			return n
-	return 0
-
-
-## 고른 병영에 분대 생산을 넣는다 (기획서 6장)
+## 고른 병영에 유닛 1명 생산을 넣는다 (기획서 6장)
 func queue_selected(type: String) -> bool:
-	if battle == null or not battle.queue_squad(selected_cell, type):
+	if battle == null or not battle.queue_unit(selected_cell, type):
 		return false
 	_refresh_hud()
 	return true
@@ -1172,7 +1220,7 @@ func queue_selected(type: String) -> bool:
 
 ## 고른 병영의 대기열 i번째를 취소한다(비용 환불)
 func cancel_queued(i: int) -> bool:
-	if battle == null or not battle.cancel_squad(selected_cell, i):
+	if battle == null or not battle.cancel_unit(selected_cell, i):
 		return false
 	_refresh_hud()
 	return true
@@ -1293,7 +1341,7 @@ func _edge_pan(delta: float) -> void:
 		_pan_camera(-dir.normalized() * view.y * Balance.EDGE_PAN_SPEED * delta)
 
 
-## 좌클릭 드래그: 가로는 좌우 회전, 세로는 기울기 (기획서 7.2)
+## 가운데 버튼 드래그: 가로는 좌우 회전, 세로는 기울기 (기획서 7.2)
 func _drag_camera(motion: Vector2) -> void:
 	_yaw = wrapf(_yaw - motion.x * Balance.CAM_ROTATE_SENS, -180.0, 180.0)
 	_pitch = clampf(_pitch + motion.y * Balance.CAM_ROTATE_SENS, Balance.CAM_PITCH_MIN, Balance.CAM_PITCH_MAX)
@@ -1372,7 +1420,7 @@ func _input(event: InputEvent) -> void:
 		_refresh_hud()
 
 
-## 좌클릭은 놓을 때 클릭으로 친다: 누른 채 CAM_DRAG_THRESHOLD 넘게 끌면 회전이다 (기획서 7.2)
+## 좌클릭은 놓을 때 클릭으로 친다: 누른 채 CAM_DRAG_THRESHOLD 넘게 끌면 사각형 선택이다 (기획서 6장, 7.2)
 func _unhandled_input(event: InputEvent) -> void:
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	var key: int = (event as InputEventKey).keycode if event is InputEventKey and event.pressed else 0
@@ -1391,28 +1439,45 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_SPACE and not event.is_echo(): # 일시정지 (기획서 2장)
 		toggle_pause()
 		return
-	if key >= KEY_1 and key <= KEY_9 and not event.is_echo(): # 숫자키: 분대 고르기, Shift면 더하기 (기획서 6장)
-		select_squad(key - KEY_0, (event as InputEventKey).shift_pressed)
+	if key >= KEY_1 and key <= KEY_9 and not event.is_echo(): # Ctrl+숫자: 부대 지정, 숫자: 부대 고르기, Shift면 더하기 (기획서 6장)
+		var ke: InputEventKey = event as InputEventKey
+		if ke.ctrl_pressed:
+			assign_group(key - KEY_0)
+		else:
+			select_group(key - KEY_0, ke.shift_pressed)
 		return
 	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		_wheel_zoom(Balance.ZOOM_STEP if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / Balance.ZOOM_STEP)
 		return
+	if mb != null and mb.button_index == MOUSE_BUTTON_MIDDLE: # 가운데 버튼 드래그: 카메라 회전 (기획서 7.2)
+		_rotating = mb.pressed
+		return
+	if event is InputEventMouseMotion and _rotating:
+		_drag_camera((event as InputEventMouseMotion).relative)
+		return
 	if event is InputEventMouseMotion and _pressing:
-		if not _rotating and (event as InputEventMouseMotion).position.distance_to(_press) > Balance.CAM_DRAG_THRESHOLD:
-			_rotating = true
-		if _rotating:
-			_drag_camera((event as InputEventMouseMotion).relative)
+		var at: Vector2 = (event as InputEventMouseMotion).position
+		if not _boxing and at.distance_to(_press) > Balance.CAM_DRAG_THRESHOLD and build_id == 0:
+			_boxing = true
+		if _boxing:
+			var box: Rect2 = Rect2(_press, Vector2.ZERO).expand(at)
+			select_box.position = box.position
+			select_box.size = box.size
+			select_box.visible = true
 		return
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			_pressing = true
-			_rotating = false
+			_boxing = false
 			_press = mb.position
 			return
-		var was_drag: bool = _rotating
+		var was_box: bool = _boxing
 		_pressing = false
-		_rotating = false
-		if not was_drag:
+		_boxing = false
+		select_box.visible = false
+		if was_box: # 드래그: 사각형 안의 아군 유닛을 고른다 (기획서 6장)
+			select_units(units_in_rect(Rect2(_press, Vector2.ZERO).expand(mb.position)), Input.is_key_pressed(KEY_SHIFT))
+		else:
 			click()
 		return
 	var right: bool = mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT
@@ -1422,8 +1487,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if build_id != 0 and (right or key == KEY_ESCAPE):
 		set_build(0)
-	elif battle != null and right and build_id == 0 and (not selected_squads.is_empty() or _settler_alive()): # 우클릭: 고른 분대·개척자 이동 (기획서 4장, 6장)
+	elif battle != null and right and build_id == 0 and (not selected_units.is_empty() or _settler_alive()): # 우클릭: 고른 유닛·개척자 이동 (기획서 4장, 6장)
 		command_move(_hover_cell())
+	elif battle != null and right and battle.set_rally(selected_cell, _hover_cell()): # 병영을 고른 채 우클릭: 집결지 (기획서 6장)
+		_ping(_hover_cell())
+		_refresh_hud()
 	elif key == KEY_ESCAPE and selected_cell.x < 0 and not event.is_echo():
 		open_pause_menu()
 	elif right or key == KEY_ESCAPE:
@@ -1441,7 +1509,10 @@ func click() -> void:
 		try_build(hc)
 	elif _settler_at(hc) != null: # 개척자를 누르면 고른다 (기획서 4장)
 		select_settler(_settler_at(hc))
+	elif _unit_at(get_viewport().get_mouse_position()) != null: # 아군 유닛을 누르면 그 유닛만 (Shift면 더하기) (기획서 6장)
+		select_units([_unit_at(get_viewport().get_mouse_position())], Input.is_key_pressed(KEY_SHIFT))
 	else:
+		select_units([])
 		select_building(hc)
 
 
@@ -1532,25 +1603,29 @@ func _refresh_research() -> void:
 	tech_do_button.disabled = GameState.has_tech(selected_tech) or not can
 
 
-## 분대 줄과 병영 패널의 생산·대기열 (기획서 6장, 7.2)
-func _refresh_squads() -> void:
+## 선택 줄과 병영 패널의 생산·대기열·집결지 (기획서 6장, 7.2)
+func _refresh_units() -> void:
 	if battle == null:
 		return
-	selected_squads = selected_squads.filter(func(n: int) -> bool: return battle.squads.has(n))
-	for i in squad_buttons.size():
-		var n: int = i + 1
-		var sbtn: Button = squad_buttons[i]
-		sbtn.visible = battle.squads.has(n)
-		if sbtn.visible:
-			var sq: Dictionary = battle.squads[n]
-			sbtn.text = "%d %s %d/%d" % [n, Balance.UNITS[sq["kind"]]["name"], battle.squad_units(n).size(), sq["size"]]
-			sbtn.modulate = Color(1.0, 1.0, 0.55) if selected_squads.has(n) else Color(0.75, 0.75, 0.75)
-	var target: int = _reinforce_target()
-	reinforce_button.visible = target > 0
-	if target > 0:
-		var rc: Vector2i = battle.reinforce_cost(target)
-		reinforce_button.text = "충원 %dG · 식량 %d" % [rc.x, rc.y]
-		reinforce_button.disabled = GameState.gold < rc.x or GameState.food < rc.y
+	var alive: Array[Unit] = battle.army()
+	var kept: Array[Unit] = []
+	for u in selected_units:
+		if is_instance_valid(u) and alive.has(u):
+			kept.append(u)
+	selected_units = kept
+	var counts: Dictionary = {}
+	var groups: Dictionary = {}
+	for u in selected_units:
+		counts[u.kind] = counts.get(u.kind, 0) + 1
+		if u.squad > 0:
+			groups[u.squad] = true
+	var parts: Array[String] = []
+	for k: int in counts:
+		parts.append("%s %d" % [Balance.UNITS[k]["name"], counts[k]])
+	var gnums: Array = groups.keys()
+	gnums.sort()
+	select_label.text = " · ".join(parts) + ("  [부대 %s]" % ", ".join(gnums.map(func(n: int) -> String: return str(n))) if not gnums.is_empty() else "")
+	select_label.visible = not parts.is_empty()
 	if selected_settler != null and not _settler_alive():
 		selected_settler = null
 	found_button.visible = selected_settler != null
@@ -1571,33 +1646,37 @@ func _refresh_squads() -> void:
 			settler_button.disabled = not battle.can_settler(selected_cell)
 	var prod_bid: int = field.buildings.get(selected_cell, 0) if upgrade_panel.visible else 0 # 병영·조선소 (기획서 5.1.2, 6장)
 	var barracks: bool = prod_bid == Balance.BARRACKS or prod_bid == Balance.SHIPYARD
-	for type: String in squad_prod_buttons:
-		var pb: Button = squad_prod_buttons[type]
-		var sq: Dictionary = Balance.SQUADS[type]
-		var price: Vector2i = battle.squad_price(type)
-		pb.visible = prod_bid == sq.get("building", Balance.BARRACKS)
+	for type: String in train_buttons:
+		var pb: Button = train_buttons[type]
+		var t: Dictionary = Balance.TRAIN[type]
+		pb.visible = prod_bid == t.get("building", Balance.BARRACKS)
 		if not pb.visible:
 			continue
-		var kind: int = sq["units"][field.levels[selected_cell] - 1]
-		pb.text = "%s(%s %d%s) %dG · 식량 %d" % [sq["name"], Balance.UNITS[kind]["name"], battle.squad_size(type), "척" if sq.has("naval") else "명", price.x, price.y]
+		var kind: int = t["units"][field.levels[selected_cell] - 1]
+		pb.text = "%s %dG (%d초)" % [Balance.UNITS[kind]["name"], battle.train_price(type), ceili(battle.train_time(type))]
 		pb.disabled = not battle.can_queue(selected_cell, type)
 		pb.tooltip_text = ""
-		if sq.has("tech") and not GameState.has_tech(sq["tech"]):
-			pb.tooltip_text = "필요 연구: " + Balance.TECHS[sq["tech"]]["name"]
-		elif battle.squad_count() >= battle.squad_cap():
-			pb.tooltip_text = "분대 수 상한 %d (대기열 포함)" % battle.squad_cap()
+		if t.has("tech") and not GameState.has_tech(t["tech"]):
+			pb.tooltip_text = "필요 연구: " + Balance.TECHS[t["tech"]]["name"]
+		elif battle.pop_used() >= battle.pop_cap():
+			pb.tooltip_text = "인구 상한 %d: 자리가 날 때까지 대기열이 멈춘다" % battle.pop_cap()
 	var q: Array = battle.queues.get(selected_cell, []) if barracks else []
 	for i in queue_buttons.size():
 		var qb: Button = queue_buttons[i]
 		qb.visible = i < q.size()
 		if qb.visible:
 			qb.text = "✕ %s %s" % [Balance.UNITS[q[i]["kind"]]["name"], ("%d초" % ceili(q[i]["left"])) if i == 0 else "대기"]
+	rally_marker.visible = barracks and battle.rallies.has(selected_cell)
+	if rally_marker.visible:
+		rally_marker.position = field.cell_to_world(battle.rallies[selected_cell]) + Vector3(0, Field.BLOCK_H + 0.3, 0)
 
 
 func _refresh_hud() -> void:
 	var per_min: float = 60.0 / Balance.PRODUCTION_TICK # 생산 틱 수치를 분당으로 보여 준다 (기획서 2장, 7.2)
 	var inc: Vector2i = field.income(GameState.researched)
 	stats.text = "골드 %d (+%d/분) · 식량 %d (+%d/분) · 연구포인트 %d (%d/%d, +%d/분)   " % [GameState.gold, roundi(inc.x * per_min), GameState.food, roundi(inc.y * per_min), GameState.research_points, GameState.research_progress, Balance.research_threshold(GameState.research_gained), roundi(field.research_income(GameState.researched) * per_min)]
+	if battle != null: # 인구 (기획서 6장)
+		stats.text += "· 인구 %d/%d   " % [battle.pop_used(), battle.pop_cap()]
 	for id in build_buttons:
 		var bb: Button = build_buttons[id]
 		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1)]
@@ -1711,18 +1790,18 @@ func _refresh_hud() -> void:
 			off = false
 			upgrade_button.tooltip_text = ""
 		upgrade_button.disabled = off
-	_refresh_squads()
+	_refresh_units()
 	var s: String
 	if field.hqs.is_empty() and build_id == 0: # 첫 도시 전 안내 (기획서 2장)
 		s = "개척자를 우클릭으로 옮기고 '도시 세우기'로 첫 도시를 세우세요"
 	elif build_id != 0:
 		s = "%s 건설: 좌클릭 배치 · 우클릭/Esc 취소" % Balance.BUILDINGS[build_id]["name"]
 	else:
-		s = battle.summary() + " · 숫자키: 분대 · 개척자 좌클릭 · 우클릭: 이동"
+		s = battle.summary() + " · 드래그: 유닛 선택 · Ctrl+숫자: 부대 지정 · 우클릭: 이동(병영은 집결지)"
 	status.text = (_note + "\n" if _note != "" else "") + s
 
 
-## 도시 영역과 유닛(분대·개척자)·등대 주변을 밝힌다. 등대 범위에 처음 들어온 해적선은 알린다 (기획서 3장, 5.1.2)
+## 도시 영역과 유닛(병사·개척자)·등대 주변을 밝힌다. 등대 범위에 처음 들어온 해적선은 알린다 (기획서 3장, 5.1.2)
 func _explore() -> void:
 	for h in field.territory_of:
 		field.reveal_cells(field.territory_of[h])

@@ -28,7 +28,7 @@ func _initialize() -> void:
 		hidden = hidden and (f.ruins[c] as Node3D).visible == f.is_explored(c)
 	fails += _check(hidden, "안개 속 유적지는 숨긴다")
 	# 유닛 시야: 경비병 한 명을 먼 땅으로 옮기면 주변 4칸이 밝아진다
-	var guard: Unit = b.squad_units(1)[0]
+	var guard: Unit = b.army()[0]
 	var far: Vector2i = Vector2i(-1, -1)
 	for c: Vector2i in f.cells:
 		if not f.is_explored(c) and not f.ruins.has(c):

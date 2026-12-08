@@ -16,7 +16,7 @@ var landing: Vector3
 var crew: int = 0 ## 해적선이 태운 적 수
 var crew_kinds: Array[int] = [] ## 해적선이 태운 적 종류(강한 적이 먼저)
 var crew_mult: float = 1.0 ## 해적선이 태운 적의 체력·공격 배율(웨이브가 올 때의 도시 수로 정한다) (기획서 6장)
-var squad: int = 0 ## 병사가 속한 분대 번호(1~9), 0이면 분대 없음 (기획서 6장)
+var squad: int = 0 ## Ctrl+숫자로 정한 부대 번호(1~9), 0이면 부대 없음 (기획서 6장)
 ## 이동: 경로 칸 목록과 다음 경로 계산까지 남은 시간
 var path: Array[Vector2i] = []
 var repath: float = 0.0
@@ -42,6 +42,7 @@ var dest_land: Vector3
 var dest_island: int = -1
 ## 공격 애니메이션: 몸통(body)이 목표 쪽으로 약진했다가 제자리로 돌아온다 (기획서 6장)
 var body: MeshInstance3D
+var ring: MeshInstance3D = null ## 선택 표시
 var _lunge_t: float = -1.0
 var _lunge_dir: Vector3 = Vector3.ZERO
 
@@ -73,6 +74,21 @@ func setup(k: int, mult: float) -> void:
 	mi.material_override = mat
 	add_child(mi)
 	body = mi
+
+
+## 고른 유닛 발밑에 고리를 보인다 (기획서 6장)
+func set_selected(on: bool) -> void:
+	if ring == null and on:
+		ring = MeshInstance3D.new()
+		var tm: TorusMesh = TorusMesh.new()
+		tm.inner_radius = 0.16
+		tm.outer_radius = 0.2
+		ring.mesh = tm
+		ring.material_override = Toon.material(Color(0.5, 1.0, 0.5))
+		ring.position.y = -base_y + Field.BLOCK_H + 0.02
+		add_child(ring)
+	if ring != null:
+		ring.visible = on
 
 
 ## 목표 쪽으로 약진했다 돌아오는 공격 애니메이션을 시작한다

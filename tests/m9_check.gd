@@ -63,7 +63,8 @@ func _initialize() -> void:
 	f2.build(Balance.BARRACKS, Vector2i(6, 6))
 	var b: Battle = Battle.new()
 	b.setup(f2, gsb)
-	b._new_squad("ranged", Balance.U_ARCHER, Balance.SQUADS["ranged"]["count"], Vector2i(6, 6)) # 생산 과정은 r3_check
+	for _i in 2: # 생산 과정은 r3_check
+		b._train(Balance.U_ARCHER, Vector2i(6, 6))
 	var archers: int = 0
 	for s in b.soldiers:
 		if s.kind == Balance.U_ARCHER:
@@ -87,7 +88,7 @@ func _initialize() -> void:
 	var b3: Battle = Battle.new()
 	b3.setup(f3, gsb)
 	for type: String in ["melee", "ranged"]:
-		b3._new_squad(type, Balance.SQUADS[type]["units"][2], Balance.SQUADS[type]["count"], Vector2i(6, 6))
+		b3._train(Balance.TRAIN[type]["units"][2], Vector2i(6, 6))
 	var knight: Unit = null
 	var arbalest: Unit = null
 	for s in b3.soldiers:

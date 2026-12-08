@@ -133,20 +133,18 @@ const ATTACK_INTERVAL: float = 1.0
 const PIRATES_PER_SHIP: int = 3
 const MIN_PIRATES_PER_SHIP: int = 2 ## 해적선 한 척의 최소 인원. 한 명만 타고 오는 배는 없다 (기획서 6장)
 const SHIP_SPAWN_TIME: float = 2.0 ## 모든 해적선이 이 시간(초) 안에 나타난다 (기획서 6장)
-const HQ_GUARDS: int = 2 ## 시작 경비병 수. 첫 도시를 세울 때 한 번만 1번 분대로 나온다 (기획서 2장)
-## 분대: 병영에서 한 번 생산하면 한 분대. 병종은 생산을 시작할 때의 병영 레벨로 정한다 (기획서 6장)
-## reinforce: 충원 1명당 [골드, 식량]
-const SQUADS: Dictionary = {
-	"melee": {"name": "근접 분대", "units": [U_GUARD, U_SPEAR, U_PIKE], "count": 3, "gold": 30, "food": 15, "reinforce": [10, 5]},
-	"ranged": {"name": "원거리 분대", "units": [U_ARCHER, U_LONGBOW, U_ARBALEST], "count": 2, "gold": 30, "food": 10, "tech": "archery", "reinforce": [15, 5]},
-	"naval": {"name": "전함", "units": [U_GALLEY, U_DROMON, U_CARRACK], "count": 1, "gold": 40, "food": 10, "tech": "shipbuilding", "building": SHIPYARD, "naval": true, "reinforce": [0, 0]}, ## 1척, 충원 없음 (기획서 6장)
+const HQ_GUARDS: int = 2 ## 시작 경비병 수. 첫 도시를 세울 때 한 번만 나온다 (기획서 2장)
+## 유닛 생산: 버튼 한 번에 1명(척), 골드만 든다. 병종은 생산을 시작할 때의 병영 레벨로 정한다 (기획서 6장)
+const TRAIN: Dictionary = {
+	"melee": {"name": "근접", "units": [U_GUARD, U_SPEAR, U_PIKE], "gold": 10, "time": 10.0},
+	"ranged": {"name": "원거리", "units": [U_ARCHER, U_LONGBOW, U_ARBALEST], "gold": 15, "time": 15.0, "tech": "archery"},
+	"naval": {"name": "전함", "units": [U_GALLEY, U_DROMON, U_CARRACK], "gold": 40, "time": 30.0, "tech": "shipbuilding", "building": SHIPYARD, "naval": true},
 }
-const SQUAD_TIME: float = 30.0 ## 한 분대 생산 시간(게임 초)
-const SQUAD_QUEUE: int = 3 ## 병영마다 대기열 칸 수
-const SQUAD_CAP_BASE: int = 4 ## 첫 도시일 때 분대 수 상한(시작 경비병 포함)
-const SQUAD_CAP_PER_CITY: int = 2 ## 도시가 하나 늘 때마다 상한 +2
-const SQUAD_CAP_MAX: int = 9 ## 숫자키 1~9
-const REINFORCE_RANGE: float = 2.0 ## 분대원이 병영에서 이 거리(칸) 안이면 충원할 수 있다
+const TRAIN_QUEUE: int = 5 ## 병영마다 대기열 칸 수
+const POP_BASE: int = 12 ## 첫 도시일 때 인구 상한 (시작 경비병 포함)
+const POP_PER_CITY: int = 6 ## 도시가 하나 늘 때마다 인구 상한 +6
+const POP_MAX: int = 60
+const GROUP_COUNT: int = 9 ## 부대 번호 1~9
 ## 개척자 (기획서 4장)
 const SETTLER_COST: Vector2i = Vector2i(30, 30) ## 기본 비용 (골드, 식량)
 const SETTLER_COST_RATE: float = 0.5 ## 도시가 하나 늘 때마다 비용 +50%
@@ -160,7 +158,7 @@ const RUIN_RELIC_CHANCE: float = 0.1 ## 유적지에서 유물을 얻을 확률 
 const RUIN_RP_CHANCE: float = 0.3 ## 연구포인트 +1을 줄 확률 (나머지 60%는 골드)
 const FOG_COLOR: Color = Color(0.2, 0.22, 0.28) ## 밝히지 않은 칸
 const MINIMAP_SIZE: float = 200.0 ## 미니맵 한 변(논리 픽셀)
-const SQUAD_DOUBLE_TAP: float = 0.4 ## 숫자키를 이 시간(초) 안에 두 번 누르면 카메라가 분대로 간다
+const GROUP_DOUBLE_TAP: float = 0.4 ## 숫자키를 이 시간(초) 안에 두 번 누르면 카메라가 부대로 간다
 ## 실시간 진행 (기획서 2장). 모두 게임 시간(초)이라 배속을 따른다
 const PRODUCTION_TICK: float = 10.0 ## 이 간격마다 골드·식량·연구수치를 받는다
 const WAVE_FIRST_DELAY: float = 60.0 ## 첫 웨이브가 오기까지
@@ -278,15 +276,15 @@ const RELICS: Dictionary = {
 	"tools_kit": {"grade": 0, "name": "수리공의 도구", "desc": "수리비 -30%", "color": Color(0.35, 0.6, 0.55)},
 	"compass": {"grade": 0, "name": "항해 나침반", "desc": "아군 이동속도 +10%", "color": Color(0.2, 0.65, 0.8)},
 	"bounty": {"grade": 2, "name": "해적의 현상금", "desc": "웨이브 적 +20%, 생산 골드 +40%", "color": Color(0.75, 0.15, 0.3)},
-	"war_drum": {"grade": 2, "name": "징병관의 북", "desc": "분대 비용 +50%, 분대 인원 +1", "color": Color(0.55, 0.3, 0.15)},
+	"war_drum": {"grade": 2, "name": "징병관의 북", "desc": "유닛 비용 +50%, 생산 시간 −30%", "color": Color(0.55, 0.3, 0.15)},
 }
 const RELIC_GRADE_NAMES: Array[String] = ["일반", "희귀", "전설"] ## 유물 등급 (기획서 5.7)
 const RELIC_GRADE_WEIGHTS: Array[float] = [0.6, 0.3, 0.1] ## 교역 NPC에서 등급이 나올 비율. 유적지는 희귀까지만
 const RUIN_RELIC_MAX_GRADE: int = 1
 const RELIC_BOUNTY_BUDGET_MULT: float = 1.2 ## 해적의 현상금: 웨이브 예산 ×1.2 (선장 제외, 반올림)
 const RELIC_BOUNTY_GOLD_MULT: float = 1.4
-const RELIC_DRUM_COST_MULT: float = 1.5 ## 징병관의 북: 분대 생산 비용 ×1.5 (올림)
-const RELIC_DRUM_EXTRA: int = 1 ## 징병관의 북: 분대 인원 +1
+const RELIC_DRUM_COST_MULT: float = 1.5 ## 징병관의 북: 유닛 생산 비용 ×1.5 (올림, 전함 제외)
+const RELIC_DRUM_TIME_MULT: float = 0.7 ## 징병관의 북: 유닛 생산 시간 −30%
 const RELIC_GOLD_MULT: float = 1.1
 const RELIC_FOOD_MULT: float = 1.1
 const RELIC_RESEARCH: int = 1
@@ -317,12 +315,12 @@ const TECHS: Dictionary = {
 	"crop_rotation": {"name": "윤작", "desc": "농장 진화", "col": 7, "row": 4, "pre": ["waterwheel"]},
 	"windmill": {"name": "풍차", "desc": "밭·농장 식량 +50%", "col": 8, "row": 4, "pre": ["crop_rotation"]},
 	"mining": {"name": "채광", "desc": "광산 해금", "col": 2, "row": 3, "pre": ["toolmaking"]},
-	"archery": {"name": "궁술", "desc": "방어탑·원거리 분대 해금", "col": 4, "row": 2, "pre": ["toolmaking"]},
+	"archery": {"name": "궁술", "desc": "방어탑·원거리 유닛 해금", "col": 4, "row": 2, "pre": ["toolmaking"]},
 	"bronze": {"name": "청동 주조", "desc": "대장간 해금, 병영 레벨 2", "col": 3, "row": 3, "pre": ["mining"]},
 	"ironwork": {"name": "철기 제작", "desc": "병영·광산 레벨 3", "col": 4, "row": 3, "pre": ["bronze"]},
 	"armor": {"name": "갑옷 제작", "desc": "모든 병사 체력 +20%", "col": 7, "row": 2, "pre": ["ironwork"]},
 	"furnace": {"name": "용광로", "desc": "제련소 진화, 모든 병사 공격 +20%", "col": 5, "row": 2, "pre": ["archery", "ironwork"]},
-	"drill": {"name": "군사 훈련", "desc": "분대 상한 +1", "col": 8, "row": 2, "pre": ["armor"]},
+	"drill": {"name": "군사 훈련", "desc": "인구 상한 +6", "col": 8, "row": 2, "pre": ["armor"]},
 	"math": {"name": "수학", "desc": "시장 해금, 집 골드 +20%", "col": 1, "row": 2, "pre": ["settlement"]},
 	"measures": {"name": "도량형", "desc": "집 레벨 3, 시장 레벨 2", "col": 2, "row": 0, "pre": ["math"]},
 	"currency": {"name": "화폐", "desc": "저택 진화, 생산 골드 +20%", "col": 6, "row": 1, "pre": ["measures"]},
@@ -358,7 +356,7 @@ const LEVEL_TECHS: Dictionary = {
 ## 연구 효과 수치 (기획서 5.4)
 const ARMOR_HP_MULT: float = 1.2 ## 갑옷 제작: 병사 체력
 const FURNACE_ATK_MULT: float = 1.2 ## 용광로: 병사 공격
-const DRILL_SQUAD_CAP: int = 1 ## 군사 훈련: 분대 상한 +1
+const DRILL_POP: int = 6 ## 군사 훈련: 인구 상한 +6
 const BANKING_GOLD: float = 0.15 ## 은행: 생산 골드 +15% (화폐 +20%와 더한다)
 const GUILD_BUILD_DISCOUNT: float = 0.15 ## 길드: 건설비 -15% (반올림)
 const PHILOSOPHY_RESEARCH: int = 1 ## 철학: 도시마다 생산 틱 연구수치 +1 더
@@ -513,9 +511,9 @@ static func effect_text(id: int, level: int) -> String:
 	if id == FARMSTEAD:
 		return "식량 +%d" % FARMSTEAD_FOOD_LV[i]
 	if id == BARRACKS:
-		return "분대 생산: %s %d명 · %s %d명" % [UNITS[SQUADS["melee"]["units"][i]]["name"], SQUADS["melee"]["count"], UNITS[SQUADS["ranged"]["units"][i]]["name"], SQUADS["ranged"]["count"]]
+		return "유닛 생산: %s · %s" % [UNITS[TRAIN["melee"]["units"][i]]["name"], UNITS[TRAIN["ranged"]["units"][i]]["name"]]
 	if id == SHOOTING_RANGE:
-		return "보류 (원거리 분대는 병영이 만든다)"
+		return "보류 (원거리 유닛은 병영이 만든다)"
 	if id == PORT:
 		return "보트 탑승 %d명%s" % [PORT_CAPACITY_LV[i], ", 보트 속도 +30%" if level == MAX_LEVEL else ""]
 	if id == MARKET:
@@ -533,7 +531,7 @@ static func effect_text(id: int, level: int) -> String:
 	if id == SMITHY:
 		return "같은 도시 영역 병영의 병사 체력·공격 +%d%%" % roundi((SMITHY_BONUS_LV[i] - 1.0) * 100.0)
 	if id == SHIPYARD:
-		var w: Dictionary = UNITS[SQUADS["naval"]["units"][i]]
+		var w: Dictionary = UNITS[TRAIN["naval"]["units"][i]]
 		return "물 위에 설치 · 전함 생산: %s (체력 %d, 공격 %d)" % [w["name"], roundi(w["hp"]), roundi(w["atk"])]
 	if id == LIGHTHOUSE:
 		return "시야 %d칸 · 해적선 접근 알림" % roundi(LIGHTHOUSE_VISION_LV[i])
@@ -646,9 +644,9 @@ static func settler_cost(cities: int) -> Vector2i:
 	return Vector2i(roundi(SETTLER_COST.x * k), roundi(SETTLER_COST.y * k))
 
 
-## 분대 수 상한: min(9, 3 + (도시 수 − 1)) (기획서 6장)
-static func squad_cap(cities: int) -> int:
-	return mini(SQUAD_CAP_MAX, SQUAD_CAP_BASE + SQUAD_CAP_PER_CITY * maxi(cities - 1, 0))
+## 인구 상한: min(60, 12 + 6 × (도시 수 − 1)) (기획서 6장)
+static func pop_cap(cities: int) -> int:
+	return mini(POP_MAX, POP_BASE + POP_PER_CITY * maxi(cities - 1, 0))
 
 
 ## 웨이브의 목표 도시 번호(0부터, 세운 순서). run_seed와 웨이브 번호로 정해 예고와 실제가 같다 (기획서 6장)

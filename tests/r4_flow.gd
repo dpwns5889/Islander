@@ -31,15 +31,15 @@ func _initialize() -> void:
 	if s == null:
 		quit(fails + 1)
 		return
-	# 고르기: 개척자와 분대는 둘 중 하나
-	main.select_squad(1)
+	# 고르기: 개척자와 유닛은 둘 중 하나
+	main.select_units(b.army())
 	fails += _check(main._settler_at(f.world_to_cell(s.position)) == s, "개척자가 선 칸을 누르면 그 개척자")
 	main.select_settler(s)
 	main._refresh_hud()
-	fails += _check(main.selected_settler == s and main.selected_squads.is_empty() and main.found_button.visible, "개척자를 고르면 분대 선택이 풀리고 '도시 세우기'가 보인다")
+	fails += _check(main.selected_settler == s and main.selected_units.is_empty() and main.found_button.visible, "개척자를 고르면 유닛 선택이 풀리고 '도시 세우기'가 보인다")
 	fails += _check(main.found_button.disabled and "4칸" in main.found_button.tooltip_text and not main.found_with_settler(), "도시 옆 칸에서는 못 세운다: 비활성과 이유 (%s)" % main.found_button.tooltip_text)
-	main.select_squad(1)
-	fails += _check(main.selected_settler == null and main.selected_squads == [1], "숫자키로 분대를 고르면 개척자 선택이 풀린다")
+	main.select_units(b.army())
+	fails += _check(main.selected_settler == null and main.selected_units.size() == Balance.HQ_GUARDS, "유닛을 고르면 개척자 선택이 풀린다")
 	main.select_settler(s)
 	# 4칸 이상 떨어진 같은 섬의 빈 평원으로 보낸다
 	var dest: Vector2i = Vector2i(-1, -1)
@@ -51,18 +51,18 @@ func _initialize() -> void:
 				best = d
 				dest = c
 	fails += _check(dest.x >= 0 and best == Balance.CITY_MIN_DIST, "정착할 수 있는 가장 가까운 칸은 4칸 거리 (%d)" % best)
-	var guard_order: Vector2i = b.squad_units(1)[0].order
-	fails += _check(main.command_move(dest) and s.order == dest and b.squad_units(1)[0].order == guard_order, "우클릭은 고른 개척자만 움직인다")
+	var guard_order: Vector2i = b.army()[0].order
+	fails += _check(main.command_move(dest) and s.order == dest and b.army()[0].order == guard_order, "우클릭은 고른 개척자만 움직인다")
 	for _i in 1200:
 		b.tick(0.1)
 		if s.home == dest:
 			break
 	main._refresh_hud()
 	fails += _check(s.home == dest and not main.found_button.disabled, "도착하면 '도시 세우기'가 켜진다")
-	var cap0: int = b.squad_cap()
+	var cap0: int = b.pop_cap()
 	fails += _check(main.found_with_settler() and f.hqs.has(dest) and f.hqs.size() == 2 and b.settlers().is_empty(), "도시를 세우면 개척자가 사라지고 도시가 2개")
 	main._refresh_hud()
-	fails += _check(b.squad_cap() == cap0 + Balance.SQUAD_CAP_PER_CITY and main.selected_settler == null and not main.found_button.visible, "분대 상한 +2 (%d)" % b.squad_cap())
+	fails += _check(b.pop_cap() == cap0 + Balance.POP_PER_CITY and main.selected_settler == null and not main.found_button.visible, "인구 상한 +6 (%d)" % b.pop_cap())
 	fails += _check(main.city_list.get_child_count() >= 2 and main.city_list.get_child(1).visible and main.city_list.get_child(1).text.begins_with("도시 2"), "도시 목록에 도시 2")
 	main._pan = Vector3.ZERO
 	(main.city_list.get_child(1) as Button).pressed.emit()

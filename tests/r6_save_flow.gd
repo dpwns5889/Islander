@@ -64,7 +64,7 @@ func _initialize() -> void:
 				print("  처음 다른 곳: ", before.substr(maxi(i - 80, 0), 160), "\n  ↔ ", after.substr(maxi(i - 80, 0), 160))
 				break
 	fails += _check(m2.paused and m2.battle.speed_scale == 0.0, "불러온 판은 일시정지 상태")
-	fails += _check(m2.field.fog_on and m2.field.hqs.size() == 1 and m2.battle.squads.size() >= 1, "안개·도시·분대")
+	fails += _check(m2.field.fog_on and m2.field.hqs.size() == 1 and m2.battle.army().size() >= 1, "안개·도시·유닛")
 	m2.paused = false
 	m2.battle.speed_scale = 1.0
 	for _i in 30:

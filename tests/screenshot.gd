@@ -3,7 +3,7 @@ const Instant = preload("res://tests/instant.gd") ## 건설·강화 공사를 �
 ## 화면 캡처: godot --script tests/screenshot.gd -- <png 경로> [대기 초] [모드]
 ## 모드 start: 개척자·경비병으로 막 시작한 화면(첫 도시 전), menu: 건설 메뉴 목록, npc: 교역 NPC 거래 창, defense: 방어탑과 12웨이브 전투,
 ## prep: 준비 단계(건물·패널), 뒤에 research를 더 붙이면 연구 패널도 연다. pause: Esc 일시정지 메뉴, settings: 일시정지 메뉴의 설정 창, title: 메인 메뉴(설정 창은 뒤에 settings), relics: 유물 줄과 거래 창.
-## city: 도시 2개·개척자 선택·개척자 생산, build: 공사 모델 1·2·3단계 건물과 레벨업 중인 집(일시정지), road: 흙길·돌길과 집(일시정지).
+## city: 도시 2개·개척자 선택·개척자 생산, units: 병영 패널(생산 버튼·대기열·집결지 깃발)과 고른 유닛 5명·선택 줄(일시정지), build: 공사 모델 1·2·3단계 건물과 레벨업 중인 집(일시정지), road: 흙길·돌길과 집(일시정지).
 ## 모드가 없으면 첫 도시를 세우고 전투를 캡처한다
 
 
@@ -115,6 +115,26 @@ func _initialize() -> void:
 		if f.trading_post().x >= 0:
 			main.spawn_npc(f.trading_post())
 			main._toggle_trade()
+	elif mode == "units": # 유닛 생산 개편 (기획서 6장): 병영 패널·대기열·집결지, 고른 유닛과 선택 줄
+		_build(main, [Balance.BARRACKS])
+		var b: Battle = main.battle
+		var bar: Vector2i = Vector2i(-1, -1)
+		for c: Vector2i in f.buildings:
+			if f.buildings[c] == Balance.BARRACKS:
+				bar = c
+		for _i in 3:
+			b._train(Balance.U_GUARD, bar).squad = 1
+		gs.researched["archery"] = true
+		main.toggle_pause()
+		main.select_building(bar)
+		b.set_rally(bar, f.free_cell(f.hq + Vector2i(2, 2)))
+		main.queue_selected("melee")
+		main.queue_selected("ranged")
+		main.queue_selected("melee")
+		main.selected_units.assign(b.army())
+		for u: Unit in b.army():
+			u.set_selected(true)
+		main._refresh_hud()
 	elif mode == "pause" or mode == "settings": # Esc 일시정지 메뉴와 설정 창 (기획서 7.4)
 		_build(main, [Balance.HOUSE])
 		main.open_pause_menu()

@@ -51,13 +51,13 @@ func _initialize() -> void:
 	var b: Battle = Battle.new()
 	root.add_child(b)
 	b.setup(f2, gs)
-	var cap0: int = b.squad_cap()
+	var cap0: int = b.pop_cap()
 	gs.researched["drill"] = true
-	fails += _check(b.squad_cap() == cap0 + 1, "군사 훈련: 분대 상한 +1")
-	var n: int = b._new_squad("melee", Balance.U_GUARD, 3, f2.hq)
-	b.squad_units(n)[0].hp = 0.0
+	fails += _check(b.pop_cap() == cap0 + 6, "군사 훈련: 인구 상한 +6")
+	var dead: Unit = b._train(Balance.U_GUARD, f2.hq)
+	var guard: Unit = b._train(Balance.U_GUARD, f2.hq)
+	dead.hp = 0.0
 	b._prune(b.soldiers)
-	var guard: Unit = b.squad_units(n)[0]
 	var hp1: float = guard.hp
 	gs.researched["armor"] = true
 	b.apply_tech("armor")

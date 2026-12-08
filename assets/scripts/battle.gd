@@ -43,9 +43,9 @@ var _ship_gap: float = 0.0 ## 해적선이 나오는 간격(초)
 var speed_scale: float = 1.0 ## 전투 배속
 var _mult: float = 1.0 ## 다음에 나올 해적선이 태울 적의 배율
 var target_city: Vector2i = NO_CELL ## 마지막 웨이브의 목표 도시: 해적선은 이 도시에서 가장 가까운 가장자리에서 나온다 (기획서 6장)
-var squads: Dictionary = {} ## 분대 번호(1~9) → {"type": "melee"/"ranged", "kind": 병종, "size": 정원} (기획서 6장)
+var rallies: Dictionary = {} ## 병영·조선소 칸 → 집결지 칸 (기획서 6장)
 var settler_jobs: Dictionary = {} ## 도시 칸 → {"left": 남은 생산 시간, "cost": 낸 비용} (도시마다 한 번에 1명) (기획서 4장)
-var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left": 남은 생산 시간, "gold"·"food": 낸 비용, "size": 인원}], 맨 앞만 만든다
+var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left": 남은 생산 시간, "gold": 낸 골드}], 맨 앞만 만든다 (유닛 1명씩)
 
 
 ## 첫 도시를 세운 뒤 한 번 부른다: 시작 경비병(첫 도시가 집)과 이미 있는 항구의 보트 (기획서 2장)
@@ -63,9 +63,10 @@ func setup(f: Field, g: Node) -> void:
 			add_port(c)
 
 
-## 시작 경비병 2명(1번 분대)을 c에 둔다. 판이 시작될 때 개척자와 함께 한 번만 (기획서 2장, 6장)
+## 시작 경비병 2명을 c에 둔다(부대 지정 없음). 판이 시작될 때 개척자와 함께 한 번만 (기획서 2장, 6장)
 func add_guards(c: Vector2i) -> void:
-	_new_squad("melee", Balance.U_GUARD, Balance.HQ_GUARDS, c)
+	for i in Balance.HQ_GUARDS:
+		_spawn_unit(Balance.U_GUARD, c)
 
 
 ## c에 개척자를 둔다 (시작 개척자)
@@ -125,81 +126,91 @@ func clear_enemies() -> void:
 	_ships_left = 0
 
 
-## 분대 수 상한과 지금 분대 수(대기열 포함) (기획서 6장)
-func squad_cap() -> int:
-	return mini(Balance.SQUAD_CAP_MAX, Balance.squad_cap(field.hqs.size()) + (Balance.DRILL_SQUAD_CAP if gs.has_tech("drill") else 0)) # 군사 훈련 (기획서 5.4)
+## 인구 상한: 도시 수와 군사 훈련 (기획서 6장)
+func pop_cap() -> int:
+	return mini(Balance.POP_MAX, Balance.pop_cap(field.hqs.size()) + (Balance.DRILL_POP if gs.has_tech("drill") else 0))
 
 
-func squad_count() -> int:
-	var n: int = squads.size()
-	for c in queues:
-		n += (queues[c] as Array).size()
-	return n
+## 지금 인구: 살아 있는 병사(보트에 탄 병사 포함)와 전함. 개척자와 대기열은 세지 않는다
+func pop_used() -> int:
+	return army().size()
 
 
-## 분대 n의 살아 있는 병사 (보트에 탄 병사 포함)
-func squad_units(n: int) -> Array[Unit]:
+## 아군 병사·전함 전부 (보트에 탄 병사 포함, 개척자 제외)
+func army() -> Array[Unit]:
 	var out: Array[Unit] = []
 	for u in soldiers + warships:
-		if u.squad == n:
+		if u.kind != Balance.U_SETTLER:
 			out.append(u)
 	for b in boats:
 		for r: Unit in b.cargo:
-			if r.squad == n:
+			if r.kind != Balance.U_SETTLER:
 				out.append(r)
 	return out
 
 
-## 분대 생산 비용 (골드, 식량). 징병관의 북이 있으면 ×1.5 올림 (기획서 5.7)
-func squad_price(type: String) -> Vector2i:
-	var sq: Dictionary = Balance.SQUADS[type]
-	var m: float = Balance.RELIC_DRUM_COST_MULT if gs.has_relic("war_drum") and not sq.has("naval") else 1.0 # 전함은 북 미적용
-	return Vector2i(ceili(sq["gold"] * m), ceili(sq["food"] * m))
+## 부대 n의 살아 있는 유닛 (보트에 탄 병사 포함)
+func group_units(n: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in army():
+		if u.squad == n:
+			out.append(u)
+	return out
 
 
-## 새 분대 인원. 징병관의 북이 있으면 +1 (기획서 5.7)
-func squad_size(type: String) -> int:
-	return Balance.SQUADS[type]["count"] + (Balance.RELIC_DRUM_EXTRA if gs.has_relic("war_drum") and not Balance.SQUADS[type].has("naval") else 0)
+## 유닛 1명 생산 비용(골드). 징병관의 북이 있으면 ×1.5 올림, 전함 제외 (기획서 5.7)
+func train_price(type: String) -> int:
+	var t: Dictionary = Balance.TRAIN[type]
+	return ceili(t["gold"] * (Balance.RELIC_DRUM_COST_MULT if gs.has_relic("war_drum") and not t.has("naval") else 1.0))
 
 
-## 병영 c에 분대 생산을 넣는다: 대기열 3칸, 상한, 연구, 비용 (기획서 6장)
+## 유닛 1명 생산 시간. 징병관의 북이 있으면 −30%, 전함 제외 (기획서 5.7)
+func train_time(type: String) -> float:
+	var t: Dictionary = Balance.TRAIN[type]
+	return t["time"] * (Balance.RELIC_DRUM_TIME_MULT if gs.has_relic("war_drum") and not t.has("naval") else 1.0)
+
+
+## 병영 c에 유닛 1명을 넣을 수 있는지: 대기열 5칸, 연구, 골드. 인구는 나올 때 본다 (기획서 6장)
 func can_queue(c: Vector2i, type: String) -> bool:
-	var sq: Dictionary = Balance.SQUADS[type]
-	var price: Vector2i = squad_price(type)
-	return field.buildings.get(c, 0) == sq.get("building", Balance.BARRACKS) and not field.is_building(c) and (queues.get(c, []) as Array).size() < Balance.SQUAD_QUEUE 		and squad_count() < squad_cap() and (not sq.has("tech") or gs.has_tech(sq["tech"])) 		and gs.gold >= price.x and gs.food >= price.y
+	var t: Dictionary = Balance.TRAIN[type]
+	return field.buildings.get(c, 0) == t.get("building", Balance.BARRACKS) and not field.is_building(c) and (queues.get(c, []) as Array).size() < Balance.TRAIN_QUEUE \
+		and (not t.has("tech") or gs.has_tech(t["tech"])) and gs.gold >= train_price(type)
 
 
-func queue_squad(c: Vector2i, type: String) -> bool:
+func queue_unit(c: Vector2i, type: String) -> bool:
 	if not can_queue(c, type):
 		return false
-	var sq: Dictionary = Balance.SQUADS[type]
-	var price: Vector2i = squad_price(type)
-	gs.spend(price.x, price.y)
+	var price: int = train_price(type)
+	gs.spend(price)
 	if not queues.has(c):
 		queues[c] = []
-	(queues[c] as Array).append({"type": type, "kind": sq["units"][field.levels[c] - 1], "left": Balance.SQUAD_TIME, "gold": price.x, "food": price.y, "size": squad_size(type)})
+	(queues[c] as Array).append({"type": type, "kind": Balance.TRAIN[type]["units"][field.levels[c] - 1], "left": train_time(type), "gold": price})
 	return true
 
 
-## 대기열 i번째를 취소하고 비용을 모두 돌려준다
-func cancel_squad(c: Vector2i, i: int) -> bool:
+## 대기열 i번째를 취소하고 낸 골드를 모두 돌려준다
+func cancel_unit(c: Vector2i, i: int) -> bool:
 	var q: Array = queues.get(c, [])
 	if i < 0 or i >= q.size():
 		return false
-	var sq: Dictionary = Balance.SQUADS[q[i]["type"]]
-	gs.add(q[i].get("gold", sq["gold"]), q[i].get("food", sq["food"])) # 넣을 때 낸 비용 (옛 저장은 기본 비용)
+	gs.add(int(q[i]["gold"]), 0)
 	q.remove_at(i)
 	if q.is_empty():
 		queues.erase(c)
 	return true
 
 
-## 맨 앞 분대의 생산 시간을 줄이고, 다 되면 병영 옆에 낸다. 병영이 무너지면 대기열을 환불한다 (기획서 5.2, 6장)
+## 맨 앞 유닛의 생산 시간을 줄이고, 다 되면 병영 옆에 낸다. 인구가 상한이면 멈춘다. 병영이 무너지면 대기열을 환불하고 집결지를 지운다 (기획서 5.2, 6장)
 func _queue_tick(dt: float) -> void:
+	for c: Vector2i in rallies.keys():
+		if not [Balance.BARRACKS, Balance.SHIPYARD].has(field.buildings.get(c, 0)):
+			rallies.erase(c)
 	for c: Vector2i in queues.keys():
-		if field.buildings.get(c, 0) != Balance.SQUADS[queues[c][0]["type"]].get("building", Balance.BARRACKS): # 병영·조선소가 무너지면 환불
+		if field.buildings.get(c, 0) != Balance.TRAIN[queues[c][0]["type"]].get("building", Balance.BARRACKS): # 병영·조선소가 무너지면 환불
 			while queues.has(c):
-				cancel_squad(c, 0)
+				cancel_unit(c, 0)
+			continue
+		if pop_used() >= pop_cap():
 			continue
 		var item: Dictionary = queues[c][0]
 		item["left"] -= dt
@@ -207,30 +218,36 @@ func _queue_tick(dt: float) -> void:
 			queues[c].pop_front()
 			if (queues[c] as Array).is_empty():
 				queues.erase(c)
-			_new_squad(item["type"], item["kind"], item.get("size", Balance.SQUADS[item["type"]]["count"]), c)
+			_train(item["kind"], c)
 
 
-## 비어 있는 가장 작은 번호로 분대를 만들고 병사를 cell에 낸다. 병영에서 나온 병사는 병영 체력에 비례해 약하다 (기획서 5.2.2, 6장)
-func _new_squad(type: String, kind: int, size: int, cell: Vector2i) -> int:
-	var n: int = 1
-	while squads.has(n):
-		n += 1
-	squads[n] = {"type": type, "kind": kind, "size": size}
-	for i in size:
+## 병영(조선소) c에서 유닛 하나가 나온다. 집결지가 있으면 그리로 걸어간다 (기획서 6장)
+func _train(kind: int, c: Vector2i) -> Unit:
+	var u: Unit = _spawn_warship(kind, c) if Balance.WARSHIP_KINDS.has(kind) else _barracks_soldier(kind, c)
+	if rallies.has(c):
 		if Balance.WARSHIP_KINDS.has(kind):
-			_spawn_warship(n, cell)
+			var sea: Vector2i = _nearest_sea(rallies[c])
+			if sea != NO_CELL:
+				u.order = sea
 		else:
-			_squad_soldier(n, cell)
-	return n
+			u.order = field.free_cell(rallies[c])
+	return u
 
 
-## 조선소 c 옆 물 칸에 분대 n의 전함을 띄운다. 충각 공격 +25%, 항해 나침반 유물 이동 +10% (기획서 5.4, 6장)
-func _spawn_warship(n: int, c: Vector2i) -> Unit:
+## 병영·조선소 c의 집결지를 정한다 (기획서 6장)
+func set_rally(c: Vector2i, cell: Vector2i) -> bool:
+	if not [Balance.BARRACKS, Balance.SHIPYARD].has(field.buildings.get(c, 0)):
+		return false
+	rallies[c] = cell
+	return true
+
+
+## 조선소 c 옆 물 칸에 전함을 띄운다. 항해 나침반 유물 이동 +10% (기획서 5.4, 6장)
+func _spawn_warship(kind: int, c: Vector2i) -> Unit:
 	var sea: Vector2i = field.sea_neighbor(c)
 	if sea.x == -999:
 		sea = c
-	var w: Unit = _add_unit(squads[n]["kind"], field.cell_to_world(sea), 1.0)
-	w.squad = n
+	var w: Unit = _add_unit(kind, field.cell_to_world(sea), 1.0)
 	w.home = sea
 	w.island = -1
 	if gs.has_relic("compass"):
@@ -238,64 +255,14 @@ func _spawn_warship(n: int, c: Vector2i) -> Unit:
 	return w
 
 
-func _squad_soldier(n: int, cell: Vector2i) -> Unit:
-	var u: Unit = _spawn_unit(squads[n]["kind"], cell)
-	u.squad = n
+## 병영에서 나온 병사는 병영 체력에 비례해 약하다. 대장간 보너스 (기획서 5.1.2, 5.2.2)
+func _barracks_soldier(kind: int, cell: Vector2i) -> Unit:
+	var u: Unit = _spawn_unit(kind, cell)
 	if field.buildings.get(cell, 0) == Balance.BARRACKS:
 		var worn: float = Balance.soldier_damage_mult(field.hp_ratio(cell)) * field.smithy_mult(cell) # 대장간 (기획서 5.1.2)
 		u.hp *= worn
 		u.atk *= worn
 	return u
-
-
-## 분대원이 모두 죽은 분대의 번호를 비운다
-func _prune_squads() -> void:
-	var alive: Dictionary = {}
-	for u in soldiers + warships:
-		alive[u.squad] = true
-	for b in boats:
-		for r: Unit in b.cargo:
-			alive[r.squad] = true
-	for n: int in squads.keys():
-		if not alive.has(n):
-			squads.erase(n)
-
-
-## 충원할 병영: 빠진 인원이 있고 분대원 하나가 병영 2칸 안에 있으면 그 병영, 아니면 NO_CELL (기획서 6장)
-func reinforce_site(n: int) -> Vector2i:
-	var units: Array[Unit] = squad_units(n)
-	if not squads.has(n) or units.size() >= squads[n]["size"]:
-		return NO_CELL
-	for c in field.buildings:
-		if field.buildings[c] != Balance.BARRACKS:
-			continue
-		for u in units:
-			if soldiers.has(u) and _dist(u.position, field.cell_to_world(c)) <= Balance.REINFORCE_RANGE:
-				return c
-	return NO_CELL
-
-
-## 충원 비용 [골드, 식량]: 빠진 인원 × 1명당 비용
-func reinforce_cost(n: int) -> Vector2i:
-	if not squads.has(n):
-		return Vector2i.ZERO
-	var miss: int = squads[n]["size"] - squad_units(n).size()
-	var per: Array = Balance.SQUADS[squads[n]["type"]]["reinforce"]
-	return Vector2i(per[0] * miss, per[1] * miss)
-
-
-## 빠진 인원을 병영에서 바로 채운다. 새 병사는 분대의 집과 명령을 이어받는다
-func reinforce(n: int) -> bool:
-	var site: Vector2i = reinforce_site(n)
-	var cost: Vector2i = reinforce_cost(n)
-	if site == NO_CELL or not gs.spend(cost.x, cost.y):
-		return false
-	var lead: Unit = squad_units(n)[0]
-	for i in squads[n]["size"] - squad_units(n).size():
-		var u: Unit = _squad_soldier(n, site)
-		u.home = lead.home
-		u.order = lead.order
-	return true
 
 
 ## 도시 c에서 개척자를 생산한다: 도시마다 한 번에 1명, 비용은 도시 수에 따라 오른다 (기획서 4장)
@@ -344,20 +311,17 @@ func settlers() -> Array[Unit]:
 	return out
 
 
-## 고른 분대(nums, 비면 모든 병사)가 클릭한 칸으로 이동한다(보트에 탄 병사 포함). 깃발 없이 한 번의 명령이다 (기획서 6장)
-func command_move(cell: Vector2i, nums: Array = []) -> void:
+## 고른 유닛(units, 비면 모든 병사·전함)이 클릭한 칸으로 이동한다(보트에 탄 병사 포함). 깃발 없이 한 번의 명령이다 (기획서 6장)
+func command_move(cell: Vector2i, units: Array = []) -> void:
 	var land: Vector2i = field.free_cell(cell) # 건물·도시 칸이면 가장 가까운 빈 칸 (기획서 5.1)
-	for u in soldiers:
-		if nums.is_empty() or nums.has(u.squad):
-			u.order = land
-	for b in boats:
-		for r in b.cargo:
-			if nums.is_empty() or nums.has(r.squad):
-				r.order = land
 	var sea: Vector2i = _nearest_sea(cell) # 전함은 가장 가까운 물 칸으로 (기획서 6장)
-	for w in warships:
-		if (nums.is_empty() or nums.has(w.squad)) and sea != NO_CELL:
-			w.order = sea
+	for u in army():
+		if not units.is_empty() and not units.has(u):
+			continue
+		if not warships.has(u):
+			u.order = land
+		elif sea != NO_CELL:
+			u.order = sea
 
 
 ## c에서 가장 가까운 배가 다닐 수 있는 바다 칸(WARSHIP_SEARCH칸 안), 없으면 NO_CELL
@@ -464,7 +428,6 @@ func tick(dt: float) -> void:
 	_prune(soldiers)
 	_prune(pirates)
 	_prune(warships)
-	_prune_squads()
 	# 패배: 도시를 잃어 하나도 없거나, 첫 도시를 세우기 전에 개척자가 모두 죽었다 (기획서 1장)
 	if field.hqs.is_empty() and (field.hq_lost > 0 or settlers().is_empty()):
 		_finish(false)

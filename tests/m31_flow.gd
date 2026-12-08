@@ -66,7 +66,8 @@ func _initialize() -> void:
 	f.damage(barracks, f.max_hp(barracks) * 0.7)
 	var b: Battle = Battle.new()
 	b.setup(f, gs)
-	b._new_squad("melee", Balance.U_GUARD, 3, barracks)
+	for _i in 3:
+		b._train(Balance.U_GUARD, barracks)
 	var worn: Array = b.soldiers.filter(func(u: Unit) -> bool: return u.home == f.free_cell(barracks))
 	fails += _check(worn.size() == 3 and is_equal_approx(worn[0].hp, 30.0 * 0.65) and is_equal_approx(worn[0].atk, 5.0 * 0.65), "병영 30%: 병사 3명, 체력·공격 65%")
 	b.free()

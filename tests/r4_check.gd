@@ -45,7 +45,7 @@ func _initialize() -> void:
 	for _i in 10:
 		b.tick(0.1)
 	var s: Unit = null if b.settlers().is_empty() else b.settlers()[0]
-	fails += _check(s != null and s.squad == 0 and s.hp == 20.0 and b.squads.size() == 1 and b.squad_count() == 1, "30초 뒤 개척자 (체력 20, 분대에 들지 않는다)")
+	fails += _check(s != null and s.squad == 0 and s.hp == 20.0 and b.pop_used() == Balance.HQ_GUARDS, "30초 뒤 개척자 (체력 20, 인구에 들지 않는다)")
 	if s == null:
 		print("개척자가 없어 나머지를 건너뛴다")
 		quit(fails)
@@ -61,7 +61,7 @@ func _initialize() -> void:
 		b.tick(0.1)
 	fails += _check(s.position.distance_to(still) < 0.05, "명령이 없으면 그 자리에 선다")
 	# 해적은 개척자를 노리고, 개척자는 반격하지 않는다 (경비병은 멀리)
-	for g in b.squad_units(1):
+	for g in b.army():
 		g.position = f.cell_to_world(hq)
 		g.home = hq
 	var p: Unit = b._add_unit(Balance.U_PIRATE, s.position + Vector3(0.5, 0.0, 0.0), 1.0)
@@ -85,7 +85,7 @@ func _initialize() -> void:
 	f2.found_city(f2.hq + Vector2i(6, 0))
 	var b2: Battle = Battle.new()
 	b2.setup(f2, gs)
-	fails += _check(b2.squad_cap() == 6 and is_equal_approx(Balance.enemy_mult(f2.hqs.size()), 1.15) and f2.income().x >= g1 + Balance.HQ_BASE_GOLD, "도시 2개: 분대 상한 6, 적 배율 1.15, 기본 골드 +20")
+	fails += _check(b2.pop_cap() == 18 and is_equal_approx(Balance.enemy_mult(f2.hqs.size()), 1.15) and f2.income().x >= g1 + Balance.HQ_BASE_GOLD, "도시 2개: 인구 상한 18, 적 배율 1.15, 기본 골드 +20")
 	fails += _check(f2.territory_of.size() == 2 and f2.territory_of[f2.hq + Vector2i(6, 0)].size() > 1, "새 도시도 영역을 받는다")
 	print("R4 점검 실패 %d건" % fails)
 	quit(fails)
