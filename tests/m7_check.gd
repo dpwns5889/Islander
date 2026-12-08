@@ -8,8 +8,8 @@ func _initialize() -> void:
 	fails += _check(Balance.START_GOLD == 50, "시작 골드 50")
 	fails += _check(Balance.BUILDINGS[Balance.HOUSE]["cost"] == 20 and Balance.BUILDINGS[Balance.PORT]["cost"] == 50 and Balance.BUILDINGS[Balance.BARRACKS]["cost"] == 30 and Balance.BUILDINGS[Balance.MARKET]["cost"] == 50, "건설 비용 20/50/30/50")
 	# 레벨업 비용: 레벨 2는 ×1, 레벨 3은 ×1.5
-	fails += _check(Balance.upgrade_cost(Balance.HOUSE, 2) == 20 and Balance.upgrade_cost(Balance.HOUSE, 3) == 30, "집 레벨업 20/30")
-	fails += _check(Balance.upgrade_cost(Balance.FARM, 3) == 38 and Balance.upgrade_cost(Balance.PORT, 3) == 75, "밭 38, 항구 75")
+	fails += _check(Balance.upgrade_cost(Balance.HOUSE, 2) == 40 and Balance.upgrade_cost(Balance.HOUSE, 3) == 60, "집 레벨업 40/60")
+	fails += _check(Balance.upgrade_cost(Balance.FARM, 3) == 75 and Balance.upgrade_cost(Balance.PORT, 3) == 150, "밭 75, 항구 150")
 	var f: Field = _island()
 	# 모래에는 밭만 불가 (기획서 3장)
 	fails += _check(f.can_build(Balance.FARM, Vector2i(5, 5)), "평원에 밭")
@@ -22,12 +22,12 @@ func _initialize() -> void:
 	f.upgrade(Vector2i(5, 5))
 	fails += _check(f.hp[Vector2i(5, 5)] == 60.0 and not f.can_upgrade(Vector2i(5, 5)), "레벨 3 체력 +100%, 최고 레벨")
 	fails += _check(f.can_build(Balance.BARRACKS, Vector2i(9, 5)) and f.can_build(Balance.MARKET, Vector2i(9, 5)), "모래에 병영·시장 가능")
-	# 정산 수입: 집 레벨 3 = 12, 모래 위 집 레벨 1 = 5(보너스 없음), 밭 레벨 2 = 식량 +8 (평원 식량 없음)
+	# 정산 수입: 집 레벨 3 = 7, 모래 위 집 레벨 1 = 3(보너스 없음), 밭 레벨 2 = 식량 +8 (평원 식량 없음)
 	f.build(Balance.HOUSE, Vector2i(9, 5))
 	f.build(Balance.FARM, Vector2i(6, 5))
 	f.upgrade(Vector2i(6, 5))
 	var hq_gold: int = Balance.HQ_BASE_GOLD * f.hqs.size() # 본부 기본 골드
-	fails += _check(f.income() == Vector2i(12 + 5 + hq_gold, 8), "수입: 골드 %d, 식량 8" % [12 + 5 + hq_gold])
+	fails += _check(f.income() == Vector2i(7 + 3 + hq_gold, 8), "수입: 골드 %d, 식량 8" % [7 + 3 + hq_gold])
 	fails += _check(f.max_hp(Vector2i(9, 5)) == 15.0, "모래 위 집 체력 절반 15")
 	# 부서진 건물은 수리해도 돌아오지 않고, 살아남은 건물의 피해는 수리하면 회복된다
 	f.damage(Vector2i(5, 5), 1000.0)

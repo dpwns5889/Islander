@@ -40,7 +40,7 @@ func _initialize() -> void:
 	var g0: int = f.income().x
 	f.evolve(Vector2i(3, 2), Balance.MANSION)
 	fails += _check(f.buildings[Vector2i(3, 2)] == Balance.MANSION and f.levels[Vector2i(3, 2)] == 1 and f.hp[Vector2i(3, 2)] == 60.0, "집 → 저택 레벨 1, 체력 60")
-	fails += _check(f.income().x == g0 - 12 + 17, "저택 Lv1 골드 +17 (집 Lv3 +12 대체)")
+	fails += _check(f.income().x == g0 - 7 + 17, "저택 Lv1 골드 +17 (집 Lv3 +7 대체)")
 	f.upgrade(Vector2i(3, 2))
 	fails += _check(f.levels[Vector2i(3, 2)] == 2 and f.hp[Vector2i(3, 2)] == 90.0, "저택도 레벨 2로 올라가고 체력 +50%")
 	# 메인 화면 흐름: 레벨 3 도서관 → 천문학 뒤 대학
