@@ -38,7 +38,7 @@ func _initialize() -> void:
 	b.rng.seed = sim_seed # 전투 안의 무작위도 시드로 고정한다
 	gs = root.get_node("GameState")
 	print("시드 %d · 맵 시드 %d" % [sim_seed, main.map_seed])
-	print("웨이브 | 시간 | 전투력 | 도시 | 분대 | 병사 | 골드 | 식량 | 연구P | 골드/분 | 식량/분 | 연구수치/분")
+	print("웨이브 | 시간 | 전투력 | 도시 | 인구 | 인구 상한 | 골드 | 식량 | 연구P | 골드/분 | 식량/분 | 연구수치/분")
 	var think: float = 0.0
 	var last_wave: int = gs.wave
 	var frame: float = 0.0
@@ -61,7 +61,7 @@ func _initialize() -> void:
 	var ok: bool = win and max_gold < GOLD_LIMIT
 	print("결과 시드 %d: %s · 도달 웨이브 %d · 최대 보유 골드 %d · 도시 %d · %s" % [sim_seed, "승리" if win else "패배", gs.wave - 1, max_gold, f.hqs.size(), "통과" if ok else "실패"])
 	if not win:
-		print("패배 원인: 시간 %.0f초, 분대 %d, 웨이브 %d 전투력 %d" % [main.game_time, b.squads.size(), gs.wave - 1, Balance.wave_power(gs.wave - 1, gs.run_seed, gs.has_relic("bounty"))])
+		print("패배 원인: 시간 %.0f초, 인구 %d, 웨이브 %d 전투력 %d" % [main.game_time, b.pop_used(), gs.wave - 1, Balance.wave_power(gs.wave - 1, gs.run_seed, gs.has_relic("bounty"))])
 	save.best_wave = best
 	save.delete_run()
 	print("점검 실패 %d건" % (0 if ok else 1))
@@ -70,7 +70,7 @@ func _initialize() -> void:
 
 func _row(w: int) -> void:
 	var inc: Vector2i = f.income(gs.researched)
-	print("%d | %.0f | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d" % [w, main.game_time, Balance.wave_power(w, gs.run_seed, gs.has_relic("bounty")), f.hqs.size(), b.squads.size(), b.soldiers.size(), gs.gold, gs.food, gs.research_points, inc.x * 6, inc.y * 6, f.research_income(gs.researched) * 6])
+	print("%d | %.0f | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d" % [w, main.game_time, Balance.wave_power(w, gs.run_seed, gs.has_relic("bounty")), f.hqs.size(), b.pop_used(), b.pop_cap(), gs.gold, gs.food, gs.research_points, inc.x * 6, inc.y * 6, f.research_income(gs.researched) * 6])
 
 
 ## ---- 봇 (기획서 9.2): 웨이브 부르기·유적지·교역은 하지 않는다 ----
@@ -80,9 +80,7 @@ func _bot() -> void:
 		return
 	_research()
 	_settlers()
-	_move_squads()
-	for n: int in b.squads.keys():
-		b.reinforce(n)
+	_deploy()
 	main.repair_everything()
 	for i in 20: # 쓸 데가 없어질 때까지 쓴다
 		if not _spend_once():
@@ -127,15 +125,18 @@ func _next_wave_power() -> float:
 	return Balance.wave_power(gs.wave, gs.run_seed, gs.has_relic("bounty")) * m * m
 
 
-## 한 번 쓰고 true. 우선순위: 병영 → 분대 → 개척자 → 식량 → 강화 → 방어탑(집 3채당 1) → 집 → 남는 칸에 방어탑
+## 한 번 쓰고 true. 우선순위: 병영 → 유닛(병영마다 대기열 1칸) → 개척자 → 식량 → 강화 → 방어탑(집 3채당 1) → 집 → 남는 칸에 방어탑
 func _spend_once() -> bool:
 	for h: Vector2i in f.hqs:
 		if _count(h, Balance.BARRACKS) == 0 and _build(h, Balance.BARRACKS):
 			return true
-	if b.squad_count() < b.squad_cap():
-		var type: String = "ranged" if gs.has_tech("archery") and b.squads.size() % 2 == 1 else "melee"
+	var queued: int = 0
+	for c: Vector2i in b.queues:
+		queued += (b.queues[c] as Array).size()
+	if b.pop_used() + queued < b.pop_cap():
+		var type: String = "ranged" if gs.has_tech("archery") and b.army().size() % 2 == 1 else "melee"
 		for c: Vector2i in f.buildings:
-			if f.buildings[c] == Balance.BARRACKS and b.queue_squad(c, type):
+			if f.buildings[c] == Balance.BARRACKS and not b.queues.has(c) and b.queue_unit(c, type):
 				return true
 	if f.hqs.size() + b.settler_jobs.size() + b.settlers().size() < CITY_TARGET and _site(f.hqs.keys()[0], -1) != Battle.NO_CELL:
 		if b.queue_settler(f.hqs.keys()[0]):
@@ -226,15 +227,32 @@ func _settlers() -> void:
 				s.order = settler_goal[s]
 
 
-## 다음 웨이브의 목표 도시로 모든 분대를 보낸다 (예고와 같은 규칙, 기획서 6장)
-func _move_squads() -> void:
+## 병력 배치 (기획서 9.2): 밝힌 곳에 적이 보이면 그 적에게 가장 가까운 도시로 모두 보내고, 아니면 도시마다 고르게 나눈다
+func _deploy() -> void:
 	var cities: Array = f.hqs.keys()
-	var target: Vector2i = cities[Balance.wave_target(gs.wave, gs.run_seed, cities.size())]
-	if b.pirates.size() > 0 and b.target_city != Battle.NO_CELL and f.hqs.has(b.target_city):
-		target = b.target_city # 싸우는 중이면 지금 공격받는 도시
-	for n: int in b.squads:
-		var units: Array[Unit] = b.squad_units(n)
-		if units.is_empty() or units[0].order.x >= 0: # 이동 중
+	var threat: Vector2i = _threatened_city(cities)
+	var army: Array[Unit] = b.army()
+	for i in army.size():
+		var u: Unit = army[i]
+		if b.warships.has(u):
 			continue
-		if f.cell_to_world(target).distance_to(units[0].position) > 3.0:
-			b.command_move(target, [n])
+		var goal: Vector2i = threat if threat != Battle.NO_CELL else cities[i % cities.size()]
+		var spot: Vector2i = f.free_cell(goal)
+		if u.order.x >= 0 or u.home == spot or f.cell_to_world(goal).distance_to(u.position) <= 2.5:
+			continue # 이미 가는 중이거나 그 도시 곁에 있다
+		b.command_move(goal, [u])
+
+
+## 보이는 해적·해적선 가운데 어느 도시에 가장 가까운 것이 있으면 그 도시, 없으면 NO_CELL
+func _threatened_city(cities: Array) -> Vector2i:
+	var best: Vector2i = Battle.NO_CELL
+	var best_d: float = INF
+	for e: Unit in b.pirates + b.ships:
+		if not f.is_explored(f.world_to_cell(e.position)):
+			continue
+		for h: Vector2i in cities:
+			var d: float = f.cell_to_world(h).distance_to(e.position)
+			if d < best_d:
+				best_d = d
+				best = h
+	return best

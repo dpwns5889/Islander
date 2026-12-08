@@ -49,11 +49,12 @@ func _initialize() -> void:
 		gs.food = 1000
 		var b: Battle = Battle.new()
 		b.setup(f2, gs)
-		b.queue_squad(Vector2i(6, 6), "melee")
-		for _i in 305:
+		b.queue_unit(Vector2i(6, 6), "melee")
+		var before: int = b.army().size()
+		for _i in 105:
 			b.tick(0.1)
-		var made: Array[Unit] = b.squad_units(2)
-		fails += _check(made.size() == 3 and made[0].kind == Balance.SQUADS["melee"]["units"][lv - 1], "병영 레벨 %d: %s 3명" % [lv, Balance.UNITS[Balance.SQUADS["melee"]["units"][lv - 1]]["name"]])
+		var made: Array[Unit] = b.army()
+		fails += _check(made.size() == before + 1 and made[-1].kind == Balance.TRAIN["melee"]["units"][lv - 1], "병영 레벨 %d: %s 1명" % [lv, Balance.UNITS[Balance.TRAIN["melee"]["units"][lv - 1]]["name"]])
 	# 항구 레벨: 보트 속도
 	var f3: Field = _island()
 	f3.build(Balance.PORT, Vector2i(4, 5))

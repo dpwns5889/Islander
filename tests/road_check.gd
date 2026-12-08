@@ -38,12 +38,14 @@ func _initialize() -> void:
 	f.build(Balance.BARRACKS, bar)
 	var b: Battle = Battle.new()
 	b.setup(f, gs)
-	var n: int = b._new_squad("melee", Balance.U_GUARD, 3, bar)
-	fails += _check(b.squad_units(n).all(func(u: Unit) -> bool: return f.is_passable(f.world_to_cell(u.position)) and f.is_passable(u.home)), "병영 병사·도시 경비병은 빈 칸에 나온다")
-	b.command_move(house, [n])
-	fails += _check(b.squad_units(n).all(func(u: Unit) -> bool: return u.order != house and f.is_passable(u.order)), "건물 칸 이동 명령은 옆 빈 칸으로")
+	var made: Array[Unit] = []
+	for _i in 3:
+		made.append(b._train(Balance.U_GUARD, bar))
+	fails += _check(made.all(func(u: Unit) -> bool: return f.is_passable(f.world_to_cell(u.position)) and f.is_passable(u.home)), "병영 병사·도시 경비병은 빈 칸에 나온다")
+	b.command_move(house, made)
+	fails += _check(made.all(func(u: Unit) -> bool: return u.order != house and f.is_passable(u.order)), "건물 칸 이동 명령은 옆 빈 칸으로")
 	# 집 칸에 건물이 들어서면 빈 칸으로 나온다
-	var g: Unit = b.squad_units(1)[0]
+	var g: Unit = b.army()[0] # 시작 경비병
 	var gh: Vector2i = g.home
 	f.build(Balance.LIBRARY, gh)
 	for _i in 30:

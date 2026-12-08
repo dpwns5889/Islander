@@ -30,9 +30,9 @@ static func capture(main: Node) -> Dictionary:
 	for c: Vector2i in b.settler_jobs:
 		var sj: Dictionary = b.settler_jobs[c]
 		settler_jobs.append({"c": _v2(c), "left": sj["left"], "cost": _v2(sj["cost"])})
-	var squads: Array = []
-	for n: int in b.squads:
-		squads.append({"n": n, "type": b.squads[n]["type"], "kind": b.squads[n]["kind"], "size": b.squads[n]["size"]})
+	var rallies: Array = []
+	for c: Vector2i in b.rallies:
+		rallies.append({"c": _v2(c), "to": _v2(b.rallies[c])})
 	return {
 		"game": _gs().to_dict(),
 		"map_seed": main.map_seed,
@@ -43,7 +43,7 @@ static func capture(main: Node) -> Dictionary:
 		"explored": _cells(f.explored.keys()),
 		"ruins": _cells(f.ruins.keys()),
 		"units": units,
-		"squads": squads,
+		"rallies": rallies,
 		"queues": queues,
 		"settler_jobs": settler_jobs,
 		"battle": {"time": b.time, "queue": b._queue, "ships_left": b._ships_left, "ship_timer": b._ship_timer,
@@ -111,16 +111,12 @@ static func restore_state(main: Node, d: Dictionary) -> void:
 		f._tint(c)
 	for e: Dictionary in d["units"]:
 		_make_unit(b, e)
-	for e: Dictionary in d["squads"]:
-		b.squads[int(e["n"])] = {"type": e["type"], "kind": int(e["kind"]), "size": int(e["size"])}
+	for e: Dictionary in d["rallies"]:
+		b.rallies[_to_v2(e["c"])] = _to_v2(e["to"])
 	for e: Dictionary in d["queues"]:
 		var items: Array = []
 		for it: Dictionary in e["items"]:
-			var item: Dictionary = {"type": it["type"], "kind": int(it["kind"]), "left": float(it["left"])}
-			for k: String in ["gold", "food", "size"]: # 유물 반영 비용·인원 (옛 저장엔 없음) (기획서 5.7)
-				if it.has(k):
-					item[k] = int(it[k])
-			items.append(item)
+			items.append({"type": it["type"], "kind": int(it["kind"]), "left": float(it["left"]), "gold": int(it["gold"])})
 		b.queues[_to_v2(e["c"])] = items
 	b.settler_jobs.clear() # field.halted가 같은 사전을 본다
 	for e: Dictionary in d["settler_jobs"]:
