@@ -15,6 +15,9 @@ func _initialize() -> void:
 	b.setup(f, gs)
 	var guards: Array[Unit] = b.army()
 	fails += _check(guards.size() == Balance.HQ_GUARDS and guards[0].kind == Balance.U_GUARD and guards[0].squad == 0 and guards[0].home == f.free_cell(f.hq) and b.pop_used() == 2, "시작 경비병 2명: 부대 없음, 인구 2, 집은 도시 옆 빈 칸")
+	f.hq_level[f.hq] = 3
+	fails += _check(b.pop_cap() == 14, "도시 레벨 3: 인구 상한 12 + 2 (%d)" % b.pop_cap())
+	f.hq_level[f.hq] = 1
 	var bar: Vector2i = Vector2i(7, 6)
 	fails += _check(not b.queue_unit(bar, "melee"), "병영이 없으면 생산할 수 없다")
 	f.build(Balance.BARRACKS, bar)

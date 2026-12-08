@@ -6,7 +6,9 @@ extends SceneTree
 
 const STEP: float = 0.1 ## Battle.tick이 한 번에 계산하는 시간과 같게
 const THINK: float = 1.0 ## 봇이 판단하는 간격(게임 초)
-const CITY_TARGET: int = 3 ## 봇이 세울 도시 수 (기획서 9.2)
+const SITE_LAND: int = 10 ## 정착 자리 주변 5×5에 있어야 하는 지을 수 있는 땅 (기획서 9.2 확장 조건 ①)
+const EXPAND_POWER: float = 1.2 ## 확장 조건 ②: 아군 전투력 ≥ 도시를 늘린 배율의 다음 웨이브 × 1.2
+const EXPAND_POP: float = 0.8 ## 확장 조건 ③: 인구가 상한의 80% 이상
 const GOLD_LIMIT: int = 400
 const TIME_LIMIT: float = 3600.0 ## 이 게임 시간이 넘으면 판을 끝낸다(안전장치)
 const MILITARY_TECHS: Array[String] = ["archery", "bronze", "ironwork", "fortification", "armor", "drill"] ## 군사 우선일 때 먼저 하는 연구 (기획서 9.2)
@@ -17,6 +19,7 @@ var b: Battle
 var gs: Node
 var max_gold: int = 0
 var settler_goal: Dictionary = {} ## 개척자 → 정착할 칸
+var expand_block: String = "" ## 마지막으로 확장을 막은 조건 (표의 마지막 열)
 
 
 func _initialize() -> void:
@@ -38,7 +41,7 @@ func _initialize() -> void:
 	b.rng.seed = sim_seed # 전투 안의 무작위도 시드로 고정한다
 	gs = root.get_node("GameState")
 	print("시드 %d · 맵 시드 %d" % [sim_seed, main.map_seed])
-	print("웨이브 | 시간 | 전투력 | 도시 | 인구 | 인구 상한 | 골드 | 식량 | 연구P | 골드/분 | 식량/분 | 연구수치/분")
+	print("웨이브 | 시간 | 전투력 | 도시 | 인구 | 인구 상한 | 골드 | 식량 | 연구P | 골드/분 | 식량/분 | 연구수치/분 | 확장 막힘")
 	var think: float = 0.0
 	var last_wave: int = gs.wave
 	var frame: float = 0.0
@@ -70,7 +73,7 @@ func _initialize() -> void:
 
 func _row(w: int) -> void:
 	var inc: Vector2i = f.income(gs.researched)
-	print("%d | %.0f | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d" % [w, main.game_time, Balance.wave_power(w, gs.run_seed, gs.has_relic("bounty")), f.hqs.size(), b.pop_used(), b.pop_cap(), gs.gold, gs.food, gs.research_points, inc.x * 6, inc.y * 6, f.research_income(gs.researched) * 6])
+	print("%d | %.0f | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d | %s" % [w, main.game_time, Balance.wave_power(w, gs.run_seed, gs.has_relic("bounty")), f.hqs.size(), b.pop_used(), b.pop_cap(), gs.gold, gs.food, gs.research_points, inc.x * 6, inc.y * 6, f.research_income(gs.researched) * 6, expand_block])
 
 
 ## ---- 봇 (기획서 9.2): 웨이브 부르기·유적지·교역은 하지 않는다 ----
@@ -125,7 +128,7 @@ func _next_wave_power() -> float:
 	return Balance.wave_power(gs.wave, gs.run_seed, gs.has_relic("bounty")) * m * m
 
 
-## 한 번 쓰고 true. 우선순위: 병영 → 유닛(병영마다 대기열 1칸) → 개척자 → 식량 → 강화 → 방어탑(집 3채당 1) → 집 → 남는 칸에 방어탑
+## 한 번 쓰고 true. 우선순위: 병영 → 유닛(병영마다 대기열 1칸) → 개척자(확장 조건) → 식량 → 강화 → 대장간 → 대장간 강화 연구 → 방어탑(집 3채당 1) → 집 → 남는 칸에 방어탑
 func _spend_once() -> bool:
 	for h: Vector2i in f.hqs:
 		if _count(h, Balance.BARRACKS) == 0 and _build(h, Balance.BARRACKS):
@@ -138,15 +141,24 @@ func _spend_once() -> bool:
 		for c: Vector2i in f.buildings:
 			if f.buildings[c] == Balance.BARRACKS and not b.queues.has(c) and b.queue_unit(c, type):
 				return true
-	if f.hqs.size() + b.settler_jobs.size() + b.settlers().size() < CITY_TARGET and _site(f.hqs.keys()[0], -1) != Battle.NO_CELL:
-		if b.queue_settler(f.hqs.keys()[0]):
-			return true
+	if _expand():
+		return true
 	for h: Vector2i in f.hqs:
 		if _count(h, Balance.FARM) + _count(h, Balance.FISHERY) <= _count(h, Balance.HOUSE) / 2:
 			if _build(h, Balance.FARM) or _build(h, Balance.FISHERY):
 				return true
 	if _upgrade_cheapest():
 		return true
+	if gs.has_tech("bronze"):
+		for h: Vector2i in f.hqs:
+			if _count(h, Balance.SMITHY) == 0 and _build(h, Balance.SMITHY):
+				return true
+	var lines: Array = Balance.FORGE_LINES.keys()
+	lines.sort_custom(func(a: String, c: String) -> bool: return gs.forge[a] < gs.forge[c])
+	for c: Vector2i in f.buildings:
+		for line: String in lines:
+			if b.start_forge(c, line):
+				return true
 	for h: Vector2i in f.hqs:
 		if _count(h, Balance.TOWER) < _count(h, Balance.HOUSE) / 3 and _build(h, Balance.TOWER):
 			return true
@@ -167,11 +179,11 @@ func _count(h: Vector2i, id: int) -> int:
 	return n
 
 
-## 길을 막지 않게 x·y가 3의 배수인 줄은 비워 두고 짓는다
+## 길을 막지 않게 x·y가 3의 배수인 줄은 비워 두고 짓는다(항구 제외)
 func _build(h: Vector2i, id: int) -> bool:
 	main.set_build(id)
 	for c: Vector2i in f.territory_of[h]:
-		if posmod(c.x, 3) != 0 and posmod(c.y, 3) != 0 and main.try_build(c):
+		if (id == Balance.PORT or (posmod(c.x, 3) != 0 and posmod(c.y, 3) != 0)) and main.try_build(c): # 항구는 해안이 좁아 줄을 가리지 않는다
 			return true
 	main.set_build(0)
 	return false
@@ -193,37 +205,93 @@ func _upgrade_cheapest() -> bool:
 	return main.upgrade_selected()
 
 
-## 같은 섬에서 from에 가장 가까운 정착 가능 칸
-func _site(from: Vector2i, island: int) -> Vector2i:
-	var isl: int = b.islands.get(from, -1) if island < 0 else island
+## 확장 조건 (기획서 9.2): 개척자가 없고, ①자리 ②전투력 ③인구 ④적 없음 ⑤비용이 모두 맞으면 개척자를 만든다.
+## 자리가 다른 섬이면 출발 섬에 항구부터 짓는다
+func _expand() -> bool:
+	expand_block = "개척자 있음"
+	if not b.settler_jobs.is_empty() or not b.settlers().is_empty():
+		return false
+	var m: float = Balance.enemy_mult(f.hqs.size() + 1)
+	expand_block = "전투력"
+	if _army_power() < Balance.wave_power(gs.wave, gs.run_seed, gs.has_relic("bounty")) * m * m * EXPAND_POWER:
+		return false
+	expand_block = "인구"
+	if b.pop_used() < b.pop_cap() * EXPAND_POP:
+		return false
+	expand_block = "적"
+	if _threatened_city(f.hqs.keys()) != Battle.NO_CELL:
+		return false
+	var home: Vector2i = f.hqs.keys()[0]
+	var cost: Vector2i = Balance.settler_cost(f.hqs.size())
+	expand_block = "골드" if gs.gold < cost.x + b.train_price("melee") else "식량"
+	if gs.gold < cost.x + b.train_price("melee") or gs.food < cost.y:
+		return false
+	var site: Vector2i = _site(home)
+	expand_block = "자리"
+	if site == Battle.NO_CELL:
+		return false
+	expand_block = "-"
+	var isl: int = b.islands.get(home, -1)
+	if b.islands.get(site, -1) != isl:
+		var has_port: bool = false
+		for c: Vector2i in f.buildings:
+			if f.buildings[c] == Balance.PORT and b.islands.get(c, -1) == isl:
+				has_port = true
+		if not has_port:
+			for h: Vector2i in f.hqs:
+				if b.islands.get(h, -1) == isl and _build(h, Balance.PORT):
+					return true
+			return false
+	return b.queue_settler(home)
+
+
+## 정착할 자리: 세울 수 있고 주변 5×5에 지을 수 있는 땅이 SITE_LAND칸 이상인 칸. 같은 섬은 걸어서 닿는 칸만.
+## 같은 섬을 먼저, 그다음 가장 가까운 칸
+func _site(from: Vector2i) -> Vector2i:
+	var owned: Dictionary = {}
+	for h: Vector2i in f.territory_of:
+		for c: Vector2i in f.territory_of[h]:
+			owned[c] = true
+	var isl: int = b.islands.get(from, -1)
+	var reach: Dictionary = {f.free_cell(from): true} # 걸어서 닿는 칸 (건물·산·강에 막히면 같은 섬이어도 못 간다)
+	var todo: Array[Vector2i] = [f.free_cell(from)]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not reach.has(c + d) and f.is_passable(c + d):
+				reach[c + d] = true
+				todo.append(c + d)
 	var best: Vector2i = Battle.NO_CELL
-	var best_d: int = 1 << 30
-	for r in range(4, 16):
-		for y in range(from.y - r, from.y + r + 1):
-			for x in range(from.x - r, from.x + r + 1):
-				var c: Vector2i = Vector2i(x, y)
-				if b.islands.get(c, -2) != isl or f.found_block(c) != "":
-					continue
-				var d: int = maxi(absi(x - from.x), absi(y - from.y))
-				if d < best_d:
-					best_d = d
-					best = c
-		if best != Battle.NO_CELL:
-			return best
+	var best_key: Array = []
+	for c: Vector2i in b.islands:
+		if f.found_block(c) != "" or (b.islands[c] == isl and not reach.has(c)):
+			continue
+		var key: Array = [0 if b.islands[c] == isl else 1, maxi(absi(c.x - from.x), absi(c.y - from.y))]
+		if best != Battle.NO_CELL and key >= best_key:
+			continue
+		var land: int = 0
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var n: Vector2i = c + Vector2i(dx, dy)
+				if [Piece.PLAINS, Piece.SAND, Piece.FOREST].has(f.cells.get(n, -1)) and not f.buildings.has(n) and not f.hqs.has(n) and not owned.has(n) and not f.ruins.has(n):
+					land += 1
+		if land >= SITE_LAND:
+			best = c
+			best_key = key
 	return best
 
 
 func _settlers() -> void:
 	for s: Unit in b.settlers():
-		if not settler_goal.has(s):
-			settler_goal[s] = _site(f.hqs.keys()[0], -1)
+		if not settler_goal.has(s) or (s.order.x < 0 and s.home != settler_goal[s]): # 처음이거나 가다 멈췄으면 다시 보낸다
+			settler_goal[s] = _site(s.home)
 			s.order = settler_goal[s]
 		if s.home == settler_goal[s]:
 			main.select_settler(s)
 			if main.found_with_settler():
 				settler_goal.erase(s)
 			else:
-				settler_goal[s] = _site(s.home, -1) # 자리가 막혔으면 다시 찾는다
+				settler_goal[s] = _site(s.home) # 자리가 막혔으면 다시 찾는다
 				s.order = settler_goal[s]
 
 

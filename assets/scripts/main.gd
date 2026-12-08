@@ -69,6 +69,7 @@ var select_panel: PanelContainer ## 하단 가운데 선택 줄 (기획서 7.2)
 var select_label: Label ## 고른 유닛의 병종별 인원
 var train_buttons: Dictionary = {} ## "melee"/"ranged"/"naval" → 병영 패널의 생산 버튼
 var queue_buttons: Array[Button] = [] ## 병영 패널의 대기열(누르면 취소)
+var forge_buttons: Dictionary = {} ## "atk"/"hp" → 대장간 패널의 강화 연구 버튼 (기획서 5.1.2)
 var selected_settler: Unit = null ## 좌클릭으로 고른 개척자. 유닛 선택과 둘 중 하나만 (기획서 4장)
 var found_button: Button ## 고른 개척자의 "도시 세우기"
 var settler_button: Button ## 도시 패널의 개척자 생산·취소
@@ -341,6 +342,11 @@ func _build_ui() -> void:
 		qb.pressed.connect(cancel_queued.bind(i))
 		queue_buttons.append(qb)
 		up.add_child(qb)
+	for line: String in Balance.FORGE_LINES: # 대장간: 공격·체력 강화 연구 (기획서 5.1.2)
+		var fb: Button = Button.new()
+		fb.pressed.connect(forge_selected.bind(line))
+		forge_buttons[line] = fb
+		up.add_child(fb)
 	upgrade_panel = PanelContainer.new()
 	var usb: StyleBoxFlat = StyleBoxFlat.new() # 필드 위에 뜨므로 뒤의 글자가 비치지 않게 불투명한 배경
 	usb.bg_color = Color(0.08, 0.1, 0.16, 0.97)
@@ -1218,6 +1224,16 @@ func queue_selected(type: String) -> bool:
 	return true
 
 
+## 고른 대장간에서 강화 연구를 시작하거나, 이 대장간이 그 줄을 연구 중이면 취소한다 (기획서 5.1.2)
+func forge_selected(line: String) -> bool:
+	if battle == null:
+		return false
+	var job: Dictionary = battle.forge_jobs.get(selected_cell, {})
+	var ok: bool = battle.cancel_forge(selected_cell) if job.get("line", "") == line else battle.start_forge(selected_cell, line)
+	_refresh_hud()
+	return ok
+
+
 ## 고른 병영의 대기열 i번째를 취소한다(비용 환불)
 func cancel_queued(i: int) -> bool:
 	if battle == null or not battle.cancel_unit(selected_cell, i):
@@ -1666,6 +1682,27 @@ func _refresh_units() -> void:
 		qb.visible = i < q.size()
 		if qb.visible:
 			qb.text = "✕ %s %s" % [Balance.UNITS[q[i]["kind"]]["name"], ("%d초" % ceili(q[i]["left"])) if i == 0 else "대기"]
+	var smithy: bool = prod_bid == Balance.SMITHY and not field.is_building(selected_cell)
+	for line: String in forge_buttons:
+		var fb: Button = forge_buttons[line]
+		fb.visible = smithy
+		if not smithy:
+			continue
+		var lv: int = GameState.forge[line]
+		var job: Dictionary = battle.forge_jobs.get(selected_cell, {})
+		var cap: int = Balance.FORGE_MAX_BY_LEVEL[field.levels[selected_cell] - 1]
+		fb.tooltip_text = ""
+		if job.get("line", "") == line:
+			fb.text = "✕ %s %d단계 연구 중 %d초 (누르면 취소)" % [Balance.FORGE_LINES[line], lv + 1, ceili(job["left"])]
+			fb.disabled = false
+		elif battle.forge_cost(line) == 0:
+			fb.text = "%s %d/%d 완료" % [Balance.FORGE_LINES[line], lv, Balance.FORGE_COST.size()]
+			fb.disabled = true
+		else:
+			fb.text = "%s %d→%d단계 %dG (%d초)" % [Balance.FORGE_LINES[line], lv, lv + 1, battle.forge_cost(line), int(Balance.FORGE_TIME)]
+			fb.disabled = not battle.can_forge(selected_cell, line)
+			if lv >= cap:
+				fb.tooltip_text = "대장간 레벨을 올리면 %d단계까지 연구할 수 있다" % Balance.FORGE_MAX_BY_LEVEL[mini(field.levels[selected_cell], 2)]
 	rally_marker.visible = barracks and battle.rallies.has(selected_cell)
 	if rally_marker.visible:
 		rally_marker.position = field.cell_to_world(battle.rallies[selected_cell]) + Vector3(0, Field.BLOCK_H + 0.3, 0)

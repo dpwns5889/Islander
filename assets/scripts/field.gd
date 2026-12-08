@@ -794,18 +794,6 @@ func trading_post() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## 병영 c에서 나오는 병사의 대장간 배율: 같은 도시 영역의 완성된 대장간 중 가장 높은 레벨 (기획서 5.1.2)
-func smithy_mult(c: Vector2i) -> float:
-	var o: Vector2i = owner_of(c)
-	var best: float = 1.0
-	if o.x == -999:
-		return best
-	for s: Vector2i in buildings:
-		if buildings[s] == Balance.SMITHY and not is_building(s) and owner_of(s) == o:
-			best = maxf(best, Balance.SMITHY_BONUS_LV[levels[s] - 1])
-	return best
-
-
 ## 완성된 등대 칸 → 시야 반경 (기획서 5.1.2)
 func lighthouses() -> Dictionary:
 	var out: Dictionary = {}

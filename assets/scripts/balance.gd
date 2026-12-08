@@ -20,7 +20,7 @@ const FARMSTEAD: int = 16 ## 농장 (밭의 진화)
 const FISH_VILLAGE: int = 17 ## 어촌 (낚시터의 진화)
 const SMELTER: int = 18 ## 제련소 (광산의 진화)
 const FORTRESS: int = 19 ## 요새 (방어탑의 진화)
-const SMITHY: int = 20 ## 대장간: 같은 영역 병영 병사 강화 (기획서 5.1.2)
+const SMITHY: int = 20 ## 대장간: 골드로 병사 공격·체력 강화 연구 (기획서 5.1.2)
 const LIGHTHOUSE: int = 21 ## 등대: 시야, 해적선 알림
 const SHIPYARD: int = 22 ## 조선소: 전함 생산 (물 위)
 const ROAD: int = 23 ## 흙길: 유닛이 지나갈 수 있는 유일한 건물, 이동속도 + (기획서 5.1)
@@ -143,6 +143,7 @@ const TRAIN: Dictionary = {
 const TRAIN_QUEUE: int = 5 ## 병영마다 대기열 칸 수
 const POP_BASE: int = 12 ## 첫 도시일 때 인구 상한 (시작 경비병 포함)
 const POP_PER_CITY: int = 6 ## 도시가 하나 늘 때마다 인구 상한 +6
+const POP_PER_CITY_LEVEL: int = 1 ## 도시마다 레벨 2부터 레벨당 인구 상한 +1
 const POP_MAX: int = 60
 const GROUP_COUNT: int = 9 ## 부대 번호 1~9
 ## 개척자 (기획서 4장)
@@ -368,7 +369,12 @@ const MASONRY_HP_MULT: float = 1.1 ## 석공: 건물·도시 최대 체력
 const CONSTRUCTION_TIME_MULT: float = 0.8 ## 건축: 공사 시간
 const SIEGE_TOWER_ATK_MULT: float = 1.25 ## 공성 기계: 방어탑·요새 공격
 const WARSHIP_SEARCH: int = 6 ## 땅 칸에 이동 명령을 내리면 이 거리(칸) 안의 가장 가까운 물 칸으로 간다
-const SMITHY_BONUS_LV: Array[float] = [1.1, 1.15, 1.2] ## 대장간: 같은 영역 병영 병사 체력·공격 배율 (기획서 5.1.2)
+## 대장간 강화 연구 (기획서 5.1.2): 줄 → 이름. 단계마다 모든 병사 +FORGE_STEP
+const FORGE_LINES: Dictionary = {"atk": "공격 강화", "hp": "체력 강화"}
+const FORGE_COST: Array[int] = [200, 400, 700, 1100, 1600] ## 단계 1~5 비용(골드)
+const FORGE_STEP: float = 0.1 ## 단계마다 기본의 +10%
+const FORGE_TIME: float = 30.0 ## 한 단계 연구 시간(게임 초)
+const FORGE_MAX_BY_LEVEL: Array[int] = [2, 4, 5] ## 대장간 레벨 1~3이 열 수 있는 마지막 단계
 const LIGHTHOUSE_VISION_LV: Array[float] = [6.0, 8.0, 10.0] ## 등대 시야 반경(칸)
 
 
@@ -529,7 +535,7 @@ static func effect_text(id: int, level: int) -> String:
 	if id == TRADING_POST:
 		return "%d분마다 거래 NPC 방문 · 유물 %d골드 · 1개만" % [roundi(TRADE_INTERVAL / 60.0), RELIC_PRICE]
 	if id == SMITHY:
-		return "같은 도시 영역 병영의 병사 체력·공격 +%d%%" % roundi((SMITHY_BONUS_LV[i] - 1.0) * 100.0)
+		return "공격·체력 강화 연구 %d단계까지 (단계마다 모든 병사 +%d%%)" % [FORGE_MAX_BY_LEVEL[i], roundi(FORGE_STEP * 100.0)]
 	if id == SHIPYARD:
 		var w: Dictionary = UNITS[TRAIN["naval"]["units"][i]]
 		return "물 위에 설치 · 전함 생산: %s (체력 %d, 공격 %d)" % [w["name"], roundi(w["hp"]), roundi(w["atk"])]
