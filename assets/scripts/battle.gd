@@ -44,6 +44,7 @@ var speed_scale: float = 1.0 ## 전투 배속
 var _mult: float = 1.0 ## 다음에 나올 해적선이 태울 적의 배율
 var target_city: Vector2i = NO_CELL ## 마지막 웨이브의 목표 도시: 해적선은 이 도시에서 가장 가까운 가장자리에서 나온다 (기획서 6장)
 var rallies: Dictionary = {} ## 병영·조선소 칸 → 집결지 칸 (기획서 6장)
+var forge_jobs: Dictionary = {} ## 대장간 칸 → {"line": "atk"/"hp", "left": 남은 시간, "cost": 낸 골드} (기획서 5.1.2)
 var settler_jobs: Dictionary = {} ## 도시 칸 → {"left": 남은 생산 시간, "cost": 낸 비용} (도시마다 한 번에 1명) (기획서 4장)
 var queues: Dictionary = {} ## 병영 칸 → 대기열 [{"type", "kind", "left": 남은 생산 시간, "gold": 낸 골드}], 맨 앞만 만든다 (유닛 1명씩)
 
@@ -126,9 +127,12 @@ func clear_enemies() -> void:
 	_ships_left = 0
 
 
-## 인구 상한: 도시 수와 군사 훈련 (기획서 6장)
+## 인구 상한: 도시 수, 도시마다 (레벨 − 1), 군사 훈련 (기획서 6장)
 func pop_cap() -> int:
-	return mini(Balance.POP_MAX, Balance.pop_cap(field.hqs.size()) + (Balance.DRILL_POP if gs.has_tech("drill") else 0))
+	var levels: int = 0
+	for h in field.hqs:
+		levels += field.hq_level.get(h, 1) - 1
+	return mini(Balance.POP_MAX, Balance.pop_cap(field.hqs.size()) + levels * Balance.POP_PER_CITY_LEVEL + (Balance.DRILL_POP if gs.has_tech("drill") else 0))
 
 
 ## 지금 인구: 살아 있는 병사(보트에 탄 병사 포함)와 전함. 개척자와 대기열은 세지 않는다
@@ -255,11 +259,11 @@ func _spawn_warship(kind: int, c: Vector2i) -> Unit:
 	return w
 
 
-## 병영에서 나온 병사는 병영 체력에 비례해 약하다. 대장간 보너스 (기획서 5.1.2, 5.2.2)
+## 병영에서 나온 병사는 병영 체력에 비례해 약하다 (기획서 5.2.2)
 func _barracks_soldier(kind: int, cell: Vector2i) -> Unit:
 	var u: Unit = _spawn_unit(kind, cell)
 	if field.buildings.get(cell, 0) == Balance.BARRACKS:
-		var worn: float = Balance.soldier_damage_mult(field.hp_ratio(cell)) * field.smithy_mult(cell) # 대장간 (기획서 5.1.2)
+		var worn: float = Balance.soldier_damage_mult(field.hp_ratio(cell))
 		u.hp *= worn
 		u.atk *= worn
 	return u
@@ -404,6 +408,7 @@ func tick(dt: float) -> void:
 	if field.nav_key() != _nav_key:
 		_rebuild_nav()
 	_queue_tick(dt)
+	_forge_tick(dt)
 	_settler_tick(dt)
 	_spawn_ships(dt)
 	for s in ships.duplicate():
@@ -490,6 +495,9 @@ func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	if Balance.SOLDIER_KINDS.has(kind):
 		u.hp *= Balance.ARMOR_HP_MULT if gs.has_tech("armor") else 1.0
 		u.atk *= Balance.FURNACE_ATK_MULT if gs.has_tech("furnace") else 1.0
+	if Balance.SOLDIER_KINDS.has(kind) and kind != Balance.U_SETTLER: # 대장간 강화 (기획서 5.1.2)
+		u.atk *= forge_mult("atk")
+		u.hp *= forge_mult("hp")
 	if Balance.SOLDIER_KINDS.has(kind): # 유물: 병사 공격·체력, 아군 이동속도 (기획서 5.7)
 		u.atk *= Balance.RELIC_ATK_MULT if gs.has_relic("banner") else 1.0
 		u.hp *= Balance.RELIC_HP_MULT if gs.has_relic("amulet") else 1.0
@@ -497,6 +505,68 @@ func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	u.island = islands.get(cell, -1)
 	u.home = cell
 	return u
+
+
+## ---- 대장간 강화 연구 (기획서 5.1.2) ----
+## 줄 line의 다음 단계 비용, 다 했으면 0
+func forge_cost(line: String) -> int:
+	var lv: int = gs.forge[line]
+	return Balance.FORGE_COST[lv] if lv < Balance.FORGE_COST.size() else 0
+
+
+## 대장간 c에서 줄 line의 다음 단계를 연구할 수 있는지: 대장간 레벨, 한 번에 하나, 같은 줄은 한 곳, 골드
+func can_forge(c: Vector2i, line: String) -> bool:
+	if field.buildings.get(c, 0) != Balance.SMITHY or field.is_building(c) or forge_jobs.has(c) or forge_cost(line) == 0:
+		return false
+	for j: Dictionary in forge_jobs.values():
+		if j["line"] == line:
+			return false
+	return gs.forge[line] < Balance.FORGE_MAX_BY_LEVEL[field.levels[c] - 1] and gs.gold >= forge_cost(line)
+
+
+func start_forge(c: Vector2i, line: String) -> bool:
+	if not can_forge(c, line):
+		return false
+	var cost: int = forge_cost(line)
+	gs.spend(cost)
+	forge_jobs[c] = {"line": line, "left": Balance.FORGE_TIME, "cost": cost}
+	return true
+
+
+## 진행 중인 연구를 취소하고 낸 골드를 돌려준다
+func cancel_forge(c: Vector2i) -> bool:
+	if not forge_jobs.has(c):
+		return false
+	gs.add(int(forge_jobs[c]["cost"]), 0)
+	forge_jobs.erase(c)
+	return true
+
+
+## 연구 시간을 줄이고, 끝나면 단계를 올려 모든 병사에 적용한다. 대장간이 무너지면 환불 (기획서 5.1.2)
+func _forge_tick(dt: float) -> void:
+	for c: Vector2i in forge_jobs.keys():
+		if field.buildings.get(c, 0) != Balance.SMITHY:
+			cancel_forge(c)
+			continue
+		forge_jobs[c]["left"] -= dt
+		if forge_jobs[c]["left"] <= 0.0:
+			var line: String = forge_jobs[c]["line"]
+			forge_jobs.erase(c)
+			var before: float = forge_mult(line)
+			gs.forge[line] += 1
+			var k: float = forge_mult(line) / before
+			for u in army():
+				if not Balance.WARSHIP_KINDS.has(u.kind):
+					if line == "atk":
+						u.atk *= k
+					else:
+						u.hp *= k # 남은 비율 유지
+			gs.changed.emit()
+
+
+## 줄 line의 지금 배율: 1 + 단계 × 10%
+func forge_mult(line: String) -> float:
+	return 1.0 + gs.forge[line] * Balance.FORGE_STEP
 
 
 ## 유물을 얻은 순간 이미 있는 병사(보트에 탄 병사 포함)·보트에도 적용한다 (기획서 5.7)

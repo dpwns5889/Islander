@@ -30,6 +30,10 @@ static func capture(main: Node) -> Dictionary:
 	for c: Vector2i in b.settler_jobs:
 		var sj: Dictionary = b.settler_jobs[c]
 		settler_jobs.append({"c": _v2(c), "left": sj["left"], "cost": _v2(sj["cost"])})
+	var forge_jobs: Array = [] # 대장간 강화 연구 (기획서 5.1.2)
+	for c: Vector2i in b.forge_jobs:
+		var fj: Dictionary = b.forge_jobs[c]
+		forge_jobs.append({"c": _v2(c), "line": fj["line"], "left": fj["left"], "cost": fj["cost"]})
 	var rallies: Array = []
 	for c: Vector2i in b.rallies:
 		rallies.append({"c": _v2(c), "to": _v2(b.rallies[c])})
@@ -46,6 +50,7 @@ static func capture(main: Node) -> Dictionary:
 		"rallies": rallies,
 		"queues": queues,
 		"settler_jobs": settler_jobs,
+		"forge_jobs": forge_jobs,
 		"battle": {"time": b.time, "queue": b._queue, "ships_left": b._ships_left, "ship_timer": b._ship_timer,
 			"ship_gap": b._ship_gap, "mult": b._mult, "target_city": _v2(b.target_city)},
 		"main": {"game_time": main.game_time, "wave_timer": main.wave_timer, "prod_timer": main.prod_timer,
@@ -118,6 +123,8 @@ static func restore_state(main: Node, d: Dictionary) -> void:
 		for it: Dictionary in e["items"]:
 			items.append({"type": it["type"], "kind": int(it["kind"]), "left": float(it["left"]), "gold": int(it["gold"])})
 		b.queues[_to_v2(e["c"])] = items
+	for e: Dictionary in d.get("forge_jobs", []):
+		b.forge_jobs[_to_v2(e["c"])] = {"line": String(e["line"]), "left": float(e["left"]), "cost": int(e["cost"])}
 	b.settler_jobs.clear() # field.halted가 같은 사전을 본다
 	for e: Dictionary in d["settler_jobs"]:
 		b.settler_jobs[_to_v2(e["c"])] = {"left": float(e["left"]), "cost": _to_v2(e["cost"])}
