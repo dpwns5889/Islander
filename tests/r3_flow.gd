@@ -46,10 +46,11 @@ func _initialize() -> void:
 	fails += _check(melee.visible and not melee.disabled and "경비병 3명" in melee.text and ranged.disabled and "궁술" in ranged.tooltip_text, "병영 패널: 근접 분대 가능, 원거리는 궁술 필요 (%s)" % melee.text)
 	fails += _check(main.queue_selected("melee") and main.queue_buttons[0].visible and "30초" in main.queue_buttons[0].text, "근접 분대 생산: 대기열에 30초")
 	main.queue_selected("melee")
+	main.queue_selected("melee")
 	main._refresh_hud()
-	fails += _check(melee.disabled and "상한 3" in melee.tooltip_text, "상한 3에 닿으면 버튼 비활성과 이유")
+	fails += _check(melee.disabled and "상한 4" in melee.tooltip_text, "상한 4에 닿으면 버튼 비활성과 이유")
 	var g0: int = gs.gold
-	fails += _check(main.cancel_queued(1) and gs.gold == g0 + 30 and not main.queue_buttons[1].visible, "대기열을 누르면 취소·환불")
+	fails += _check(main.cancel_queued(1) and gs.gold == g0 + 30 and not main.queue_buttons[2].visible, "대기열을 누르면 취소·환불")
 	for _i in 320:
 		b.tick(0.1)
 	main._refresh_hud()

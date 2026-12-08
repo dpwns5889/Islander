@@ -62,7 +62,7 @@ func _initialize() -> void:
 	var cap0: int = b.squad_cap()
 	fails += _check(main.found_with_settler() and f.hqs.has(dest) and f.hqs.size() == 2 and b.settlers().is_empty(), "도시를 세우면 개척자가 사라지고 도시가 2개")
 	main._refresh_hud()
-	fails += _check(b.squad_cap() == cap0 + 1 and main.selected_settler == null and not main.found_button.visible, "분대 상한 +1 (%d)" % b.squad_cap())
+	fails += _check(b.squad_cap() == cap0 + Balance.SQUAD_CAP_PER_CITY and main.selected_settler == null and not main.found_button.visible, "분대 상한 +2 (%d)" % b.squad_cap())
 	fails += _check(main.city_list.get_child_count() >= 2 and main.city_list.get_child(1).visible and main.city_list.get_child(1).text.begins_with("도시 2"), "도시 목록에 도시 2")
 	main._pan = Vector3.ZERO
 	(main.city_list.get_child(1) as Button).pressed.emit()

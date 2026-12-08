@@ -94,6 +94,7 @@ var _note: String = ""
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
 const RELIC_ROW: float = 44.0 ## 유물 줄 높이(칸 40 + 여백) (기획서 5.7)
+var sim_seed: int = -1 ## 점검용: 0 이상이면 맵·적 구성 시드를 이 값으로 고정한다 (tests/balance_sim.gd, 기획서 9.2)
 var map_seed: int = 0 ## 맵을 만든 시드 (저장하면 이 값으로 맵을 다시 만든다) (기획서 7.4)
 var saved_time: float = 0.0 ## 마지막으로 저장한(또는 불러온) 때의 게임 시간
 var pause_menu: PanelContainer = null ## Esc 일시정지 메뉴 (기획서 7.4)
@@ -103,7 +104,11 @@ var _paused_before: bool = false ## 메뉴를 열기 전의 일시정지 상태
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED # 게임 중에는 마우스가 창 밖으로 나가지 않는다 (기획서 7.2)
 	rng.randomize()
+	if sim_seed >= 0: # 밸런스 시뮬레이션: 같은 시드면 같은 맵·적 구성 (기획서 9.2)
+		rng.seed = sim_seed
 	GameState.reset()
+	if sim_seed >= 0:
+		GameState.run_seed = sim_seed
 	_build_world()
 	var saved: Dictionary = SaveManager.read_run() if GameState.load_on_start else {} # 메인 메뉴의 이어하기 (기획서 7.4)
 	GameState.load_on_start = false

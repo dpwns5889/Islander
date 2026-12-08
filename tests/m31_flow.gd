@@ -8,7 +8,7 @@ func _initialize() -> void:
 	# 수치 (기획서 5.2.2)
 	fails += _check(Balance.damage_stage(0.61) == 0 and Balance.damage_stage(0.6) == 1 and Balance.damage_stage(0.31) == 1 and Balance.damage_stage(0.3) == 2, "파손 단계 경계 60% / 30%")
 	fails += _check(is_equal_approx(Balance.soldier_damage_mult(0.3), 0.65) and is_equal_approx(Balance.soldier_damage_mult(0.8), 0.9) and is_equal_approx(Balance.soldier_damage_mult(1.0), 1.0), "병사 배율: 30%면 65%, 80%면 90%")
-	fails += _check(Balance.invested(Balance.HOUSE, 3) == 70, "레벨 3 집의 투자 골드 70")
+	fails += _check(Balance.invested(Balance.HOUSE, 3) == 120, "레벨 3 집의 투자 골드 120")
 	# 모델 파일이 레벨·파손 단계마다 있다
 	var missing: Array[String] = []
 	for id in Balance.BUILDINGS:

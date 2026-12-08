@@ -11,7 +11,7 @@ func _initialize() -> void:
 		total += Balance.tech_cost(id)
 		for pre: String in Balance.tech_prereqs(id):
 			fails += _check(Balance.TECHS.has(pre) and Balance.TECHS[pre]["col"] < Balance.TECHS[id]["col"], "%s 선행 %s는 앞 열" % [id, pre])
-	fails += _check(total == 35, "전부 연구하면 35점 (%d)" % total)
+	fails += _check(total == 75 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 2 and Balance.tech_cost("siege") == 3, "비용은 열 0~2 1점 · 3~5 2점 · 6~9 3점, 전부 75점 (%d)" % total)
 	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["archery", "ironwork"], "공통 연구 정착, 선행이 둘인 연구")
 	# 연구: 포인트와 선행 조건
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
@@ -24,14 +24,15 @@ func _initialize() -> void:
 	gs.research("irrigation") # 선행이 없으면 무시
 	fails += _check(not gs.has_tech("irrigation"), "농기구 없이는 관개 불가")
 	gs.research_points = 8
-	fails += _check(gs.research("tools") and gs.research("irrigation") and gs.research("waterwheel") and gs.research_points == 5 and gs.has_tech("waterwheel"), "농기구·관개·물레방아 연구: 각 1점")
+	fails += _check(gs.research("tools") and gs.research("irrigation") and gs.research("waterwheel") and gs.research_points == 1 and gs.has_tech("waterwheel"), "농기구·관개·물레방아 연구: 2·2·3점")
 	fails += _check(not gs.can_research("commerce"), "상업은 화폐가 필요하다")
 	fails += _check(not gs.research("waterwheel"), "같은 연구를 두 번 못 한다")
+	gs.research_points = 20
 	for id: String in ["masonry", "construction", "mining", "archery", "fortification"]:
 		gs.research(id)
 	gs.research_points = 0
-	fails += _check(not gs.can_research("engineering"), "포인트 부족 (공학 1점)")
-	gs.research_points = 1
+	fails += _check(not gs.can_research("engineering"), "포인트 부족 (공학 3점)")
+	gs.research_points = 3
 	fails += _check(gs.research("engineering") and gs.research_points == 0, "공학 연구 (축성·물레방아 선행)")
 	gs.researched.erase("engineering")
 	fails += _check(gs.upgrade_discounted(20) == 20, "공학 전 할인 없음")
@@ -42,16 +43,18 @@ func _initialize() -> void:
 	# 수입 효과
 	var f: Field = _island()
 	f.build(Balance.HOUSE, Vector2i(5, 5))
+	f.upgrade(Vector2i(5, 5))
+	f.upgrade(Vector2i(5, 5)) # 집 레벨 3(7골드): 레벨 1(3골드)은 +20%가 내림으로 사라진다
 	f.build(Balance.FARM, Vector2i(6, 5))
 	var plains: int = 0 # 평원 칸 식량은 없어졌다 (기획서 3장)
 	var hq_gold: int = Balance.HQ_BASE_GOLD * f.hqs.size() # 본부 기본 골드
-	fails += _check(f.income() == Vector2i(5 + hq_gold, 5 + plains), "연구 없음: 골드 %d, 식량 %d" % [5 + hq_gold, 5 + plains])
-	fails += _check(f.income({"math": true}).x == 6 + hq_gold, "수학: 집 골드 +20%")
+	fails += _check(f.income() == Vector2i(7 + hq_gold, 5 + plains), "연구 없음: 골드 %d, 식량 %d" % [7 + hq_gold, 5 + plains])
+	fails += _check(f.income({"math": true}).x == 8 + hq_gold, "수학: 집 골드 +20%")
 	fails += _check(f.income({"tools": true}).y == floori(5 * 1.3 + plains), "농기구: 밭 +30%")
 	fails += _check(f.income({"tools": true, "windmill": true}).y == floori(5 * 1.8 + plains), "농기구+풍차: 밭 +80%")
 	fails += _check(f.income({"waterwheel": true}).y == 5, "물레방아: 식량 효과 없음(밭 레벨 3 해금)")
 	fails += _check(f.income({"toolmaking": true}).y == 5 + plains + 2, "도구: 식량 +2")
-	fails += _check(f.income({"currency": true}).x == floori((5 + hq_gold) * 1.2), "화폐: 정산 골드 +20%")
+	fails += _check(f.income({"currency": true}).x == floori((7 + hq_gold) * 1.2), "화폐: 정산 골드 +20%")
 	# 병종과 연구 효과 (전투)
 	var gsb: Node = load("res://assets/scripts/game_state.gd").new()
 	gsb.gold = 1000

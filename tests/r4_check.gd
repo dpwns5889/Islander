@@ -85,7 +85,7 @@ func _initialize() -> void:
 	f2.found_city(f2.hq + Vector2i(6, 0))
 	var b2: Battle = Battle.new()
 	b2.setup(f2, gs)
-	fails += _check(b2.squad_cap() == 4 and is_equal_approx(Balance.enemy_mult(f2.hqs.size()), 1.15) and f2.income().x >= g1 + Balance.HQ_BASE_GOLD, "도시 2개: 분대 상한 4, 적 배율 1.15, 기본 골드 +20")
+	fails += _check(b2.squad_cap() == 6 and is_equal_approx(Balance.enemy_mult(f2.hqs.size()), 1.15) and f2.income().x >= g1 + Balance.HQ_BASE_GOLD, "도시 2개: 분대 상한 6, 적 배율 1.15, 기본 골드 +20")
 	fails += _check(f2.territory_of.size() == 2 and f2.territory_of[f2.hq + Vector2i(6, 0)].size() > 1, "새 도시도 영역을 받는다")
 	print("R4 점검 실패 %d건" % fails)
 	quit(fails)

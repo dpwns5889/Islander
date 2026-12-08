@@ -26,6 +26,7 @@ const SHIPYARD: int = 22 ## 조선소: 전함 생산 (물 위)
 const ROAD: int = 23 ## 흙길: 유닛이 지나갈 수 있는 유일한 건물, 이동속도 + (기획서 5.1)
 const STONE_ROAD: int = 24 ## 돌길 (흙길의 진화)
 const MAX_LEVEL: int = 3
+const UPGRADE_COST_RATE: Array[float] = [2.0, 3.0] ## 레벨 2·3으로 올리는 비용: 건설비의 이 배수 (기획서 5.2)
 const EVOLVE_COST_RATE: float = 0.7 ## 기존 레벨 3 건물을 진화시키는 비용: 진화 건물 건설 비용의 이 비율 (기획서 5.2.1)
 
 ## cost: 건설 골드, hp: 체력(M3부터), sand: 모래 위 건설 가능 여부, sea: 인접 바다 필요 여부
@@ -142,8 +143,8 @@ const SQUADS: Dictionary = {
 }
 const SQUAD_TIME: float = 30.0 ## 한 분대 생산 시간(게임 초)
 const SQUAD_QUEUE: int = 3 ## 병영마다 대기열 칸 수
-const SQUAD_CAP_BASE: int = 3 ## 첫 도시일 때 분대 수 상한(시작 경비병 포함)
-const SQUAD_CAP_PER_CITY: int = 1 ## 도시가 하나 늘 때마다 상한 +1
+const SQUAD_CAP_BASE: int = 4 ## 첫 도시일 때 분대 수 상한(시작 경비병 포함)
+const SQUAD_CAP_PER_CITY: int = 2 ## 도시가 하나 늘 때마다 상한 +2
 const SQUAD_CAP_MAX: int = 9 ## 숫자키 1~9
 const REINFORCE_RANGE: float = 2.0 ## 분대원이 병영에서 이 거리(칸) 안이면 충원할 수 있다
 ## 개척자 (기획서 4장)
@@ -245,7 +246,7 @@ const DMG_PERF: Array[float] = [1.0, 0.75, 0.5] ## 파손 단계별 건물 성�
 const SOLDIER_DMG_FLOOR: float = 0.5 ## 병영 병사 능력 = 이 값 + (1 - 이 값) × 건물 체력 비율
 const REPAIR_RATE: float = 0.5 ## 건물 수리비 = 투자 골드 × 잃은 체력 비율 × 이 값
 const HQ_REPAIR_COST: int = 50 ## 본부 수리비 = 이 값 × 잃은 체력 비율
-const HOUSE_GOLD_LV: Array[int] = [5, 8, 12]
+const HOUSE_GOLD_LV: Array[int] = [3, 5, 7]
 const MANSION_GOLD_LV: Array[int] = [17, 21, 24] ## 저택 정산 골드 (기획서 5.2.1)
 const FARM_FOOD_LV: Array[int] = [5, 8, 12]
 const FARMSTEAD_FOOD_LV: Array[int] = [17, 20, 24] ## 농장 정산 식량 (기획서 5.2.1)
@@ -301,7 +302,7 @@ const LIBRARY_RESEARCH_LV: Array[int] = [3, 4, 5] ## 웨이브 정산 때 얻는
 const LAB_RESEARCH_LV: Array[int] = [6, 7, 9] ## 대학 (기획서 5.2.1)
 const OBSERVATORY_RESEARCH_LV: Array[int] = [4, 6, 8] ## 천문학 보너스 +1이 이미 들어간 값 (기획서 5.4)
 const RESEARCH_FIRST: int = 10 ## 첫 연구포인트에 필요한 연구수치 (기획서 5.4)
-const RESEARCH_STEP: int = 2 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다
+const RESEARCH_STEP: int = 1 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다
 const HQ_RESEARCH: int = 1 ## 살아 있는 본부마다 정산 때 받는 연구수치
 
 
@@ -345,6 +346,7 @@ const TECHS: Dictionary = {
 	"siege": {"name": "공성 기계", "desc": "요새 진화, 방어탑·요새 공격 +25%", "col": 8, "row": 3, "pre": ["engineering"]},
 }
 const TECH_COLS: int = 10
+const TECH_COST_BY_COL: Array[int] = [1, 1, 1, 2, 2, 2, 3, 3, 3, 3] ## 열 번호 → 연구 비용(연구포인트) (기획서 5.4)
 const TECH_ROWS: int = 5
 ## 기본 건물의 레벨 2·3을 여는 연구 [레벨 2, 레벨 3]. 없는 건물(진화 건물 등)은 연구 없이 올린다 (기획서 5.2)
 const LEVEL_TECHS: Dictionary = {
@@ -383,17 +385,18 @@ static func research_threshold(gained: int) -> int:
 
 
 static func tech_cost(id: String) -> int:
-	return 1 # 모든 연구는 연구포인트 1 (기획서 5.4)
+	var col: int = TECHS[id]["col"]
+	return TECH_COST_BY_COL[mini(col, TECH_COST_BY_COL.size() - 1)] # 트리 뒤쪽 열일수록 비싸다 (기획서 5.4)
 
 
 static func tech_prereqs(id: String) -> Array:
 	return TECHS[id]["pre"]
 
 
-## 건물을 to_level로 올리는 비용: 레벨 2는 건설비 ×1, 레벨 3은 ×1.5 (기획서 5.2)
+## 건물을 to_level로 올리는 비용: 레벨 2는 건설비 ×2, 레벨 3은 ×3 (기획서 5.2)
 static func upgrade_cost(id: int, to_level: int) -> int:
 	var base: int = BUILDINGS[id]["cost"]
-	return base if to_level <= 2 else roundi(base * 1.5)
+	return roundi(base * (UPGRADE_COST_RATE[0] if to_level <= 2 else UPGRADE_COST_RATE[1]))
 
 
 static func house_gold(level: int, id: int = HOUSE) -> int:

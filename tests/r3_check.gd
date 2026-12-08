@@ -6,7 +6,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var fails: int = 0
-	fails += _check(Balance.squad_cap(1) == 3 and Balance.squad_cap(3) == 5 and Balance.squad_cap(20) == 9, "분대 수 상한: 3 + (도시 − 1), 최대 9")
+	fails += _check(Balance.squad_cap(1) == 4 and Balance.squad_cap(3) == 8 and Balance.squad_cap(20) == 9, "분대 수 상한: 4 + 2 × (도시 − 1), 최대 9")
 	var f: Field = _island()
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	gs.gold = 1000
@@ -22,14 +22,14 @@ func _initialize() -> void:
 	fails += _check(not b.queue_squad(bar, "ranged"), "궁술 전에는 원거리 분대 불가")
 	gs.researched["archery"] = true
 	fails += _check(b.queue_squad(bar, "ranged") and gs.gold == 940 and gs.food == 975, "원거리 분대: 골드 30 · 식량 10")
-	fails += _check(not b.queue_squad(bar, "melee") and b.squad_count() == 3, "상한 3에 닿으면 생산 불가")
+	fails += _check(b.queue_squad(bar, "melee") and not b.queue_squad(bar, "melee") and b.squad_count() == 4, "상한 4에 닿으면 생산 불가")
 	# 취소는 전액 환불
-	fails += _check(b.cancel_squad(bar, 1) and gs.gold == 970 and gs.food == 985 and b.queues[bar].size() == 1, "대기열 취소: 비용 환불")
+	fails += _check(b.cancel_squad(bar, 1) and gs.gold == 940 and gs.food == 970 and b.queues[bar].size() == 2, "대기열 취소: 비용 환불")
 	# 대기열 3칸 (상한을 늘려 확인)
 	f.hqs[Vector2i(-50, -50)] = Balance.HQ_HP
 	f.hqs[Vector2i(-51, -50)] = Balance.HQ_HP
 	f.hqs[Vector2i(-52, -50)] = Balance.HQ_HP
-	fails += _check(b.squad_cap() == 6 and b.queue_squad(bar, "melee") and b.queue_squad(bar, "melee") and not b.queue_squad(bar, "melee"), "병영 대기열은 3칸")
+	fails += _check(b.squad_cap() == 9 and b.queue_squad(bar, "melee") and not b.queue_squad(bar, "melee"), "병영 대기열은 3칸")
 	b.cancel_squad(bar, 2)
 	b.cancel_squad(bar, 1)
 	for k in [Vector2i(-50, -50), Vector2i(-51, -50), Vector2i(-52, -50)]:
