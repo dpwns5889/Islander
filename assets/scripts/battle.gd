@@ -41,7 +41,8 @@ var _ship_timer: float = 0.0
 var _ship_gap: float = 0.0 ## 해적선이 나오는 간격(초)
 var speed_scale: float = 1.0 ## 전투 배속
 var _mult: float = 1.0 ## 다음에 나올 해적선이 태울 적의 배율
-var target_city: Vector2i = NO_CELL ## 마지막 웨이브의 목표 도시: 해적선은 이 도시에서 가장 가까운 가장자리에서 나온다 (기획서 6장)
+var target_city: Vector2i = NO_CELL ## 마지막 웨이브의 목표 도시: 해적선은 이 도시와 마주 보는 가장자리에서 나온다 (기획서 6장)
+var side: int = 0 ## 마지막 웨이브가 오는 방향(0 북·1 동·2 남·3 서) (기획서 6장)
 var rallies: Dictionary = {} ## 병영·조선소 칸 → 집결지 칸 (기획서 6장)
 var forge_jobs: Dictionary = {} ## 대장간 칸 → {"line": "atk"/"hp", "left": 남은 시간, "cost": 낸 골드} (기획서 5.1.2)
 var settler_jobs: Dictionary = {} ## 도시 칸 → {"left": 남은 생산 시간, "cost": 낸 비용} (도시마다 한 번에 1명) (기획서 4장)
@@ -100,6 +101,7 @@ func launch_wave(w: int) -> void:
 	var cities: Array = field.hqs.keys() # 세운 순서 = 도시 번호 순서 (기획서 5.3)
 	if not cities.is_empty():
 		target_city = cities[Balance.wave_target(w, gs.run_seed, cities.size())]
+	side = Balance.wave_side(w, gs.run_seed)
 
 
 ## 아직 남은 적: 나올 해적선 + 떠 있는 해적선 + 상륙한 해적
@@ -996,7 +998,7 @@ func _spawn_ship() -> void:
 		if _queue.is_empty():
 			break
 		load.append(_queue.pop_front())
-	var from: Vector2i = _edge_near(target_city) if target_city != NO_CELL else _edge_cell()
+	var from: Vector2i = _edge_on(target_city, side) if target_city != NO_CELL else _edge_cell()
 	var tgt: Dictionary = _pick_landing(field.cell_to_world(from))
 	if tgt.is_empty():
 		return
@@ -1026,15 +1028,17 @@ func _spawn_ship() -> void:
 	s.crew_mult = _mult
 
 
-## c에서 가장 가까운 맵 가장자리 칸 (가장자리 MAP_EDGE_SEA칸은 항상 바다다) (기획서 6장)
-func _edge_near(c: Vector2i) -> Vector2i:
+## side 쪽 맵 가장자리에서 c와 마주 보는 칸 둘레 ±SHIP_EDGE_SPREAD칸 중 하나 (가장자리 MAP_EDGE_SEA칸은 항상 바다다) (기획서 6장)
+func _edge_on(c: Vector2i, s: int) -> Vector2i:
 	var ext: Rect2i = field.bounds
-	var sides: Array[Vector2i] = [Vector2i(ext.position.x, c.y), Vector2i(ext.end.x - 1, c.y), Vector2i(c.x, ext.position.y), Vector2i(c.x, ext.end.y - 1)]
-	var best: Vector2i = sides[0]
-	for e in sides:
-		if (e - c).length_squared() < (best - c).length_squared():
-			best = e
-	return best
+	var k: int = rng.randi_range(-Balance.SHIP_EDGE_SPREAD, Balance.SHIP_EDGE_SPREAD)
+	var x: int = clampi(c.x + k, ext.position.x, ext.end.x - 1)
+	var y: int = clampi(c.y + k, ext.position.y, ext.end.y - 1)
+	match s:
+		0: return Vector2i(x, ext.position.y)
+		1: return Vector2i(ext.end.x - 1, y)
+		2: return Vector2i(x, ext.end.y - 1)
+	return Vector2i(ext.position.x, y)
 
 
 ## 맵 가장자리의 무작위 바다 칸: 목표 쪽 가장자리에서 길이 막혔을 때 쓴다 (기획서 6장)
@@ -1074,30 +1078,49 @@ func _blocked_landing(from: Vector2i) -> Dictionary:
 	return {}
 
 
-## 노릴 대상이 있는 섬의 해안(모래·평원 모두) 중 가장 가까운 곳
-func _pick_landing(from: Vector3) -> Dictionary:
+## 노릴 대상이 있는 섬의 해안(모래·평원 모두) 중 가장 가까운 곳을 기준으로, 반경 LANDING_SPREAD칸 안의 같은 섬 해안 하나를 무작위로 (기획서 6장)
+## skip: 상륙하지 못해 포기한 해안 칸
+func _pick_landing(from: Vector3, skip: Dictionary = {}) -> Dictionary:
 	var has_target: Dictionary = {}
 	for c in field.targets():
 		has_target[islands.get(c, -1)] = true
 	if has_target.is_empty(): # 건물이 하나도 없으면(첫 도시 전) 아군 유닛이 있는 섬 (기획서 6장)
 		for u in soldiers:
 			has_target[u.island] = true
-	var best: Dictionary = {}
+	var best: Vector2i = NO_CELL
 	var best_d: float = INF
 	for c in islands:
-		if not has_target.has(islands[c]):
+		if not has_target.has(islands[c]) or skip.has(c) or field.sea_neighbor(c).x == -999:
 			continue
-		var n: Vector2i = field.sea_neighbor(c)
-		if n.x == -999:
-			continue
-		var d: float = _dist(from, field.cell_to_world(n))
+		var d: float = _dist(from, field.cell_to_world(field.sea_neighbor(c)))
 		if d < best_d:
 			best_d = d
-			best = {"stop": n, "land": c, "island": islands[c]}
-	return best
+			best = c
+	if best == NO_CELL:
+		return {}
+	var near: Array[Vector2i] = []
+	for c in islands:
+		if islands[c] == islands[best] and not skip.has(c) and (c - best).length() <= Balance.LANDING_SPREAD and field.sea_neighbor(c).x != -999:
+			near.append(c)
+	var land: Vector2i = near[rng.randi() % near.size()]
+	return {"stop": field.sea_neighbor(land), "land": land, "island": islands[land]}
 
 
 func _ship_turn(s: Unit, dt: float) -> void:
+	if not s.path.is_empty():
+		var stop: Vector2i = s.path.back()
+		var d: float = _dist(s.position, field.cell_to_world(stop))
+		if d <= 0.5: # 목표 칸 0.5칸 안이면 그 자리에서 상륙한다 (기획서 6장)
+			s.path.clear()
+		else:
+			var left: float = s.path.size() + _dist(s.position, field.cell_to_world(s.path[0])) # 남은 뱃길: 섬을 돌아가도 줄어든다
+			if left < s.best_d - 0.05:
+				s.best_d = left
+				s.stuck_t = 0.0
+			else:
+				s.stuck_t += dt
+			if s.stuck_t >= Balance.SHIP_STUCK_TIME or field.buildings.has(stop): # 막혔다: 다른 해안으로 (기획서 6장)
+				_reland(s)
 	if not _follow(s, dt):
 		return
 	for kind in s.crew_kinds: # 모래·평원 어느 해안이든 상륙한다 (기획서 6장)
@@ -1108,3 +1131,30 @@ func _ship_turn(s: Unit, dt: float) -> void:
 	if s.crew_kinds.has(Balance.U_CAPTAIN):
 		_sfx("boss") # 선장 등장 (기획서 9.1)
 	s.hp = 0.0
+
+
+## 상륙하지 못한 해적선: 지금 해안을 빼고 다시 고른다. 갈 곳이 없으면 가장 가까운 해안에 바로 내린다 (기획서 6장)
+func _reland(s: Unit) -> void:
+	s.tried[field.world_to_cell(s.landing)] = true
+	s.best_d = INF
+	s.stuck_t = 0.0
+	var here: Vector2i = field.world_to_cell(s.position)
+	for _try in 5:
+		var tgt: Dictionary = _pick_landing(s.position, s.tried)
+		if tgt.is_empty():
+			break
+		var route: Array[Vector2i] = field.path(sea_nav, here, tgt["stop"])
+		if not route.is_empty():
+			s.path = route
+			s.landing = field.cell_to_world(tgt["land"])
+			s.island = tgt["island"]
+			return
+		s.tried[tgt["land"]] = true
+	var best: Vector2i = NO_CELL
+	for c in islands:
+		if field.sea_neighbor(c).x != -999 and (best == NO_CELL or _dist(s.position, field.cell_to_world(c)) < _dist(s.position, field.cell_to_world(best))):
+			best = c
+	s.path.clear()
+	if best != NO_CELL:
+		s.landing = field.cell_to_world(best)
+		s.island = islands[best]

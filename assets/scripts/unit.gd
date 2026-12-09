@@ -39,6 +39,9 @@ var state: int = 0
 var cargo: Array[Unit] = []
 var dest_land: Vector3
 var dest_island: int = -1
+var best_d: float = INF ## 해적선의 남은 뱃길이 가장 짧았던 값 (기획서 6장)
+var stuck_t: float = 0.0 ## 해적선이 목표에 가까워지지 못한 시간
+var tried: Dictionary = {} ## 해적선이 상륙하지 못하고 포기한 해안 칸
 ## 공격 애니메이션: 몸통(body)이 목표 쪽으로 약진했다가 제자리로 돌아온다 (기획서 6장)
 var body: MeshInstance3D
 var ring: MeshInstance3D = null ## 선택 표시

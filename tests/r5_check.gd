@@ -48,7 +48,7 @@ func _initialize() -> void:
 	g.territory_enabled = false
 	fails += _check(not g.can_build(Balance.HOUSE, r), "영역 제한이 없어도 유적지 칸에는 짓지 못한다")
 	fails += _check(g.take_ruin(r) and not g.ruins.has(r) and not g.take_ruin(r), "유적지는 한 번만 가져간다")
-	# 해적선 출발: 목표 도시에서 가장 가까운 가장자리
+	# 해적선 출발: 웨이브 방향의 가장자리, 목표 도시와 마주 보는 곳 둘레
 	var h: Field = _island()
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	var b: Battle = Battle.new()
@@ -56,11 +56,46 @@ func _initialize() -> void:
 	b.setup(h, gs)
 	b.launch_wave(1)
 	fails += _check(b.target_city == h.hq, "도시가 하나면 그 도시가 목표")
-	fails += _check(b._edge_near(Vector2i(2, 6)) == Vector2i(h.bounds.position.x, 6), "(2, 6)에서 가장 가까운 가장자리는 왼쪽 (%s)" % b._edge_near(Vector2i(2, 6)))
-	fails += _check(b._edge_near(Vector2i(20, 3)) == Vector2i(h.bounds.end.x - 1, 3), "(20, 3)은 오른쪽 가장자리")
-	fails += _check(b._edge_near(Vector2i(10, 20)) == Vector2i(10, h.bounds.end.y - 1), "(10, 20)은 아래 가장자리")
+	fails += _check(b.side == Balance.wave_side(1, gs.run_seed), "웨이브 방향은 시드로 정한다")
+	var sides_ok: bool = true
+	for sd in [1, 7, 12345]:
+		for w in range(2, 31):
+			sides_ok = sides_ok and Balance.wave_side(w, sd) != Balance.wave_side(w - 1, sd)
+	fails += _check(sides_ok, "직전 웨이브와 같은 방향에서 오지 않는다")
+	var edge_ok: bool = true
+	for sd in 4:
+		for _i in 10:
+			var e: Vector2i = b._edge_on(Vector2i(4, 6), sd)
+			var on: bool = [e.y == h.bounds.position.y, e.x == h.bounds.end.x - 1, e.y == h.bounds.end.y - 1, e.x == h.bounds.position.x][sd]
+			var along: int = e.x if sd % 2 == 0 else e.y
+			edge_ok = edge_ok and on and absi(along - (4 if sd % 2 == 0 else 6)) <= Balance.SHIP_EDGE_SPREAD
+	fails += _check(edge_ok, "해적선은 그 방향 가장자리의 목표 도시 맞은편 ±%d칸에서 나온다" % Balance.SHIP_EDGE_SPREAD)
 	b.tick(0.1)
-	fails += _check(not b.ships.is_empty() and h.world_to_cell(b.ships[0].position) == Vector2i(h.bounds.position.x, 6), "첫 해적선이 목표 도시 쪽 가장자리에서 나온다 (%s)" % (h.world_to_cell(b.ships[0].position) if not b.ships.is_empty() else Vector2i(-1, -1)))
+	var first: Vector2i = h.world_to_cell(b.ships[0].position) if not b.ships.is_empty() else Vector2i(-1, -1)
+	fails += _check([first.y == h.bounds.position.y, first.x == h.bounds.end.x - 1, first.y == h.bounds.end.y - 1, first.x == h.bounds.position.x][b.side], "첫 해적선이 웨이브 방향 가장자리에서 나온다 (%s, 방향 %d)" % [first, b.side])
+	# 상륙: 반경 안 무작위, 막히면 다른 해안 (기획서 6장)
+	var spots: Dictionary = {}
+	for _i in 40:
+		var t: Dictionary = b._pick_landing(h.cell_to_world(Vector2i(h.bounds.position.x, 6)))
+		spots[t["land"]] = true
+	fails += _check(spots.size() >= 2, "상륙 지점이 배마다 흩어진다 (%d곳)" % spots.size())
+	var ship: Unit = b.ships[0]
+	var stop: Vector2i = ship.path.back()
+	var block: Unit = b._add_unit(Balance.U_GALLEY, h.cell_to_world(stop), 1.0) # 상륙 칸을 전함이 막는다
+	block.atk = 0.0
+	block.home = stop
+	var crew0: int = b.pirates.size()
+	for _i in 600:
+		b.tick(0.1)
+		if not b.ships.has(ship):
+			break
+	fails += _check(not b.ships.has(ship) and b.pirates.size() > crew0, "상륙 칸이 막혀도 해적선이 상륙한다")
+	b.launch_wave(2)
+	b.tick(0.1)
+	var s2: Unit = b.ships[0]
+	var old: Vector2i = h.world_to_cell(s2.landing)
+	b._reland(s2)
+	fails += _check(s2.tried.has(old) and h.world_to_cell(s2.landing) != old, "상륙하지 못하면 그 해안을 빼고 다시 고른다 (%s → %s)" % [old, h.world_to_cell(s2.landing)])
 	print("R5 점검 실패 %d건" % fails)
 	quit(fails)
 

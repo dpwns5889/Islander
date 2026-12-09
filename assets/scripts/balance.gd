@@ -134,6 +134,9 @@ const ATTACK_INTERVAL: float = 1.0
 const PIRATES_PER_SHIP: int = 3
 const MIN_PIRATES_PER_SHIP: int = 2 ## 해적선 한 척의 최소 인원. 한 명만 타고 오는 배는 없다 (기획서 6장)
 const SHIP_SPAWN_TIME: float = 2.0 ## 모든 해적선이 이 시간(초) 안에 나타난다 (기획서 6장)
+const SHIP_EDGE_SPREAD: int = 4 ## 해적선이 나오는 가장자리 지점의 흩어짐(칸) (기획서 6장)
+const LANDING_SPREAD: int = 3 ## 가장 가까운 해안에서 이 반경 안의 해안에 무작위로 상륙한다 (기획서 6장)
+const SHIP_STUCK_TIME: float = 2.0 ## 해적선이 이 시간 동안 목표에 가까워지지 못하면 다른 해안을 고른다 (기획서 6장)
 const HQ_GUARDS: int = 2 ## 시작 경비병 수. 첫 도시를 세울 때 한 번만 나온다 (기획서 2장)
 ## 유닛 생산: 버튼 한 번에 1명(척), 골드만 든다. 병종은 생산을 시작할 때의 병영 레벨로 정한다 (기획서 6장)
 const TRAIN: Dictionary = {
@@ -690,6 +693,14 @@ static func pop_cap(cities: int) -> int:
 ## 웨이브의 목표 도시 번호(0부터, 세운 순서). run_seed와 웨이브 번호로 정해 예고와 실제가 같다 (기획서 6장)
 static func wave_target(wave: int, run_seed: int, cities: int) -> int:
 	return posmod(hash([run_seed, wave, "target"]), maxi(cities, 1))
+
+
+## 웨이브의 오는 방향(0 북·1 동·2 남·3 서). 직전 웨이브와 같은 방향은 고르지 않는다 (기획서 6장)
+static func wave_side(wave: int, run_seed: int) -> int:
+	var side: int = posmod(hash([run_seed, 1, "side"]), 4)
+	for w in range(2, wave + 1):
+		side = (side + 1 + posmod(hash([run_seed, w, "side"]), 3)) % 4
+	return side
 
 
 ## 해적 체력·공격 배율: 살아 있는 도시 수에 비례 (기획서 6장)

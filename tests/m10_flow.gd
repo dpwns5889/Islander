@@ -22,6 +22,15 @@ func _initialize() -> void:
 	fails += _check(not main.command_move(Vector2i(0, 0)), "바다 칸은 이동 목표가 될 수 없다")
 	main.select_units(main.battle.army())
 	fails += _check(main.command_move(land) and main.battle.army()[0].order == main.field.free_cell(land), "유닛을 고르고 도시 칸을 클릭하면 가장 가까운 빈 칸으로 이동")
+	# 바다를 우클릭하면 고른 전함만 간다 (기획서 6장)
+	var sea: Vector2i = main.field.bounds.position + Vector2i(2, 2)
+	var gal: Unit = main.battle._add_unit(Balance.U_GALLEY, main.field.cell_to_world(sea + Vector2i(1, 0)), 1.0)
+	var foot: Unit = main.battle.army()[0]
+	var foot_order: Vector2i = foot.order
+	main.select_units([foot, gal])
+	fails += _check(main.command_move(sea) and gal.order == sea and foot.order == foot_order, "바다 우클릭은 전함만 그 칸으로 (%s)" % gal.order)
+	main.battle.warships.erase(gal)
+	gal.queue_free()
 	main.call_wave()
 	for _i in 6000: # 넓은 맵이라 먼 곳에 내린 해적까지 잡는 데 오래 걸릴 수 있다
 		if main.battle.enemies_left() == 0 or main.over:
