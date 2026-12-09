@@ -16,16 +16,16 @@ func _initialize() -> void:
 	gs.researched["commerce"] = true
 	gs.researched["banking"] = true
 	# 1. 건설 메뉴: 카테고리를 누르면 목록이 열리고, 건물을 고르면 닫힌다
-	fails += _check(main.category_buttons.size() == 4 and not main.dropdown_panel.visible, "카테고리 버튼 4개, 목록은 닫혀 있다")
-	main._toggle_category(2) # 상업
-	fails += _check(main.open_category == 2 and main.dropdown_panel.visible and main.dropdown_lists[2].visible and not main.dropdown_lists[0].visible, "상업 목록이 열린다")
+	fails += _check(main.category_buttons.size() == 5 and not main.dropdown_panel.visible, "카테고리 버튼 5개, 목록은 닫혀 있다")
+	main._toggle_category(0) # 상업
+	fails += _check(main.open_category == 0 and main.dropdown_panel.visible and main.dropdown_lists[0].visible and not main.dropdown_lists[1].visible and main.category_buttons[0].button_pressed, "상업 목록이 열리고 버튼이 눌린 모양")
 	fails += _check("교역소" in main.build_buttons[Balance.TRADING_POST].text and "시장" in main.build_buttons[Balance.MARKET].text, "목록에 시장·교역소")
-	main._toggle_category(2)
-	fails += _check(main.open_category == -1 and not main.dropdown_panel.visible, "다시 누르면 닫힌다")
+	main._toggle_category(0)
+	fails += _check(main.open_category == -1 and not main.dropdown_panel.visible and not main.category_buttons[0].button_pressed, "다시 누르면 닫힌다")
 	main._toggle_category(0)
 	main._toggle_category(1)
 	fails += _check(main.open_category == 1 and not main.dropdown_lists[0].visible, "다른 카테고리로 바꿀 수 있다")
-	main._toggle_category(2)
+	main._toggle_category(0)
 	main._on_build_button(Balance.TRADING_POST)
 	fails += _check(main.build_id == Balance.TRADING_POST and main.open_category == -1 and not main.dropdown_panel.visible, "건물을 고르면 설치 모드, 목록은 닫힌다")
 	var post: Vector2i = Vector2i(-1, -1)

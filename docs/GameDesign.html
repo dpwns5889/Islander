@@ -59,7 +59,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-09</li>
-<li>게임 버전: 0.2.42</li>
+<li>게임 버전: 0.2.43</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -1199,7 +1199,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </tbody>
 </table>
 <ul>
-<li><strong>유물 줄</strong>: 최상단 자원바 바로 아래 왼쪽부터 얻은 순서대로 40x40 칸을 오른쪽으로 늘어놓는다. 유물이 없어도 줄 공간은 비워 둔다. 칸에 마우스를 올리면 이름과 설명이 툴팁으로 나온다. 아이콘 그림이 없는 동안은 유물마다 정한 색 바탕에 이름 첫 글자를 넣은 임시 칸이고, 그림은 <code>assets/ui/relics/&lt;id&gt;.png</code>로 바꾼다.</li>
+<li><strong>유물 줄</strong>: 왼쪽 위 웨이브 패널 바로 아래 왼쪽부터 얻은 순서대로 40x40 칸을 오른쪽으로 늘어놓는다. 유물이 없어도 줄 공간은 비워 둔다. 칸에 마우스를 올리면 이름과 설명이 툴팁으로 나온다. 아이콘 그림이 없는 동안은 유물마다 정한 색 바탕에 이름 첫 글자를 넣은 임시 칸이고, 그림은 <code>assets/ui/relics/&lt;id&gt;.png</code>로 바꾼다.</li>
 </ul>
 <h2 id="6">6. 전투</h2>
 <h3 id="_4">병사와 생산</h3>
@@ -1236,7 +1236,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </tbody>
 </table>
 <ul>
-<li><strong>인구</strong>: 병사와 전함은 1명(척)당 <strong>인구 1</strong>이다. 개척자는 인구에 들어가지 않는다. 인구 상한은 <strong>12 + 6 × (살아 있는 도시 수 − 1) + 도시마다 (도시 레벨 − 1)</strong>, 최대 60이고 군사 훈련 연구는 +6이다(<code>POP_BASE</code>, <code>POP_PER_CITY</code>, <code>POP_PER_CITY_LEVEL</code>, <code>POP_MAX</code>). 도시 레벨은 식량으로 오르므로(5.3) 식량이 인구로도 이어진다. 대기열에 든 유닛은 세지 않는다. 인구가 상한에 닿으면 대기열 맨 앞이 <strong>멈춰</strong> 기다리고(남은 시간이 줄지 않는다), 유닛이 죽어 자리가 나면 이어 만든다. 상단 자원바에 "인구 n/m"을 보여 준다.</li>
+<li><strong>인구</strong>: 병사와 전함은 1명(척)당 <strong>인구 1</strong>이다. 개척자는 인구에 들어가지 않는다. 인구 상한은 <strong>12 + 6 × (살아 있는 도시 수 − 1) + 도시마다 (도시 레벨 − 1)</strong>, 최대 60이고 군사 훈련 연구는 +6이다(<code>POP_BASE</code>, <code>POP_PER_CITY</code>, <code>POP_PER_CITY_LEVEL</code>, <code>POP_MAX</code>). 도시 레벨은 식량으로 오르므로(5.3) 식량이 인구로도 이어진다. 대기열에 든 유닛은 세지 않는다. 인구가 상한에 닿으면 대기열 맨 앞이 <strong>멈춰</strong> 기다리고(남은 시간이 줄지 않는다), 유닛이 죽어 자리가 나면 이어 만든다. 왼쪽 위 자원 패널에 인구 아이콘과 "n/m"을 보여 준다.</li>
 <li><strong>집결지</strong>: 병영(조선소)을 고른 상태에서 <strong>우클릭</strong>한 칸이 그 병영의 집결지가 되고 깃발로 표시한다. 새 유닛은 병영 옆에 나와 집결지로 걸어가고, 도착하면 그 칸이 집이 된다. 집결지가 없으면 병영 옆 빈 칸이 집이다. 병영이 무너지면 집결지도 없어진다.</li>
 <li><strong>선택</strong>: 아군 유닛을 <strong>좌클릭</strong>하면 그 유닛 하나, <strong>좌클릭 드래그</strong>로 사각형 안의 아군 유닛(개척자 제외)을 모두 고른다. Shift를 누른 채면 지금 선택에 더한다. 빈 곳을 좌클릭하면 선택이 풀린다(건물을 누르면 건물 패널이 열리고 선택은 풀린다).</li>
 <li><strong>부대 지정</strong>: <strong>Ctrl+1~9</strong>로 고른 유닛을 그 번호 부대로 정하고(그 번호의 이전 유닛은 빠진다), <strong>1~9</strong>로 그 부대를 고른다(Shift+숫자는 더하기). 같은 숫자를 <strong>0.4초 안에 두 번</strong> 누르면(<code>GROUP_DOUBLE_TAP</code>) 카메라가 그 부대로 간다. 유닛 하나는 부대 하나에만 속한다. 부대원이 모두 죽으면 번호가 빈다.</li>
@@ -1443,6 +1443,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
   shaders/     도트 화면·3단계 빛 셰이더
   sprites/ audio/{bgm,sfx}/ fonts/
   ui/tech_icons/ 연구 아이콘 PNG (연구 id.png, tools/make_tech_icons.py가 만든다)
+  ui/hud_icons/  HUD 아이콘 PNG (자원·카테고리·적 종류, tools/make_hud_icons.py가 만든다)
 tools/         개발용 파일
 tests/         테스트
 docs/          기획서 (.gdignore), balance_log.md 밸런스 회차 기록
@@ -1468,17 +1469,17 @@ docs/          기획서 (.gdignore), balance_log.md 밸런스 회차 기록
 <li><strong>모델 적용</strong>: 건물 데이터(<code>Balance.BUILDINGS</code>)의 <code>model</code>에 모델 종류 이름을 적으면 그 모델로 그린다(팔레트 텍스처는 최근접, 피해는 색 대신 파손 모델로 보여 준다, 5.2.2). 지금은 <strong>도시</strong>, <strong>집</strong>, <strong>밭</strong>, <strong>낚시터</strong>, <strong>광산</strong>, <strong>병영</strong>, <strong>사격장</strong>, <strong>방어탑</strong>, <strong>도서관</strong>, <strong>대학</strong>, <strong>천문대</strong>가 모델이다: <code>assets/models/&lt;종류&gt;/&lt;종류&gt;_t&lt;레벨 1~3&gt;_v&lt;번호&gt;/</code> 폴더에 <code>&lt;같은 이름&gt;.glb</code>(정상), <code>_dmg1.glb</code>, <code>_dmg2.glb</code>(파손)를 둔다. 종류는 <code>house</code>·<code>field</code>·<code>barracks</code>·<code>archery_range</code>·<code>defense_tower</code>·<code>fishery</code>·<code>library</code>·<code>university</code>·<code>mine</code>·<code>observatory</code>이고, <strong>바리에이션 없이 레벨마다 <code>v1</code> 한 모델</strong>이다(0.2.15). 도시는 레벨 구분 없이 <code>castle/castle_v1/</code>이다. <strong>공사 모델</strong>(5.1.1)은 <code>&lt;종류&gt;/&lt;종류&gt;_build/&lt;종류&gt;_build&lt;1~3&gt;.glb</code>이고 번호·레벨 구분이 없다. <strong>강화 모델</strong>은 <code>&lt;종류&gt;/&lt;종류&gt;_upgrade/&lt;종류&gt;_t&lt;2~3&gt;_v1_upgrade.glb</code>이고 올라갈 레벨마다 하나다. 공사 모델이 없는 종류는 공사 중에도 정상 모델이다. 도시는 공사 없이 바로 세워져 <code>castle_build</code>는 아직 쓰지 않는다. 원점 바닥 가운데이고, 정상 모델의 가로·세로는 레벨 1이 0.6(대학은 0.75), 레벨 2~3이 0.75이고 높이는 0.98 이하다(도시는 0.93, 높이 1.02)(파손 모델은 잔해 때문에 가로·세로 0.96까지 퍼진다). 같은 종류·레벨의 건물은 모두 같은 모델이다. 항구·시장·교역소와 진화 건물 중 저택·농장·어촌·제련소·요새는 상자다.</li>
 <li>블렌더 모델은 면 단위 단색이나 작은 팔레트 텍스처(최근접 필터), 하드 에지, 1칸=1유닛·원점 바닥 가운데로 만든다. 기본 건물 가로·세로 0.6, 진화 건물 0.75, 도시 0.85, 높이 0.88 이하(도시 1.16).</li>
 <li>입력: 좌클릭 선택·건설, 좌클릭 드래그 유닛 사각형 선택, <strong>가운데 버튼(휠) 드래그 카메라 회전</strong>, 우클릭 유닛·개척자 이동(병영을 고르면 집결지), 휠 확대/축소, 화면 가장자리 카메라 이동, Ctrl+1~9 부대 지정, 1~9 부대 선택(Shift 추가, 두 번 누르면 카메라 이동), 스페이스 일시정지, Esc 일시정지 메뉴(7.4), P키 도트 화면 켜고 끄기.</li>
-<li>UI 배치</li>
-<li><strong>상단</strong>: 골드·식량·연구포인트(각각 "(+n/분)")·인구 n/m, 그 아래 유물 줄(5.7), 웨이브 n/30·다음 웨이브까지 남은 시간·"웨이브 부르기", 일시정지·배속 버튼</li>
-<li><strong>하단 가운데</strong>: 선택 줄(고른 유닛의 병종별 인원 "창병 4 · 장궁병 2"와 들어 있는 부대 번호, 개척자를 고르면 "도시 세우기")</li>
-<li><strong>하단 왼쪽</strong>: 건설 메뉴(아래)</li>
-<li><strong>하단 오른쪽</strong>: 미니맵(지형·안개·도시·유닛·해적 표시, 클릭으로 카메라 이동). 건설 메뉴 한 줄 위, 한 변 200(<code>MINIMAP_SIZE</code>), 한 칸 = 한 도트, 밝은 테두리. 도시는 흰색 3x3, 병사·개척자는 하늘색, 밝힌 곳의 해적·해적선은 빨강</li>
-<li><strong>왼쪽</strong>: 도시 목록(5.3)과 연구 버튼</li>
-<li><strong>우상단</strong>: 다음 웨이브 예고(6장)</li>
+<li>UI 배치 (0.2.43, <code>ref/UI_ref.png</code>를 따른 배치). HUD 글자는 13(논리 픽셀, 자원·웨이브 숫자는 15, 보조 설명은 11)이고, 아이콘은 <code>assets/ui/hud_icons/&lt;이름&gt;.png</code>(64×64, <code>tools/make_hud_icons.py</code>가 만든다)를 20~32 크기로 줄여 쓴다.</li>
+<li><strong>왼쪽 위</strong>: 자원 패널(골드·식량 "n (+m/분)", 인구 "n/m", 줄마다 아이콘), 그 아래 웨이브 패널("웨이브 n/30", 웨이브 부르기 "+nG"·일시정지·배속 버튼, 안내 문구, 교역 NPC 버튼), 그 아래 유물 줄(5.7)</li>
+<li><strong>위 가운데</strong>: 다음 웨이브 패널("다음 웨이브: m:ss", 적 종류마다 아이콘 "×n", 그 아래 작은 글자로 전투력·해적선·배율·방향·새 적)</li>
+<li><strong>오른쪽</strong>: 알림 로그(연구 완료·도시 레벨·유적지 등 알림을 회색 칸으로 쌓는다. 최근 3개, 6초 뒤 사라짐, 새 알림이 아래). 연구 버튼 바로 위</li>
+<li><strong>오른쪽 아래</strong>: 연구 버튼(파란 바탕, "연구 포인트 n (+m/분)", 미니맵과 같은 너비), 그 아래 미니맵(지형·안개·도시·유닛·해적 표시, 클릭으로 카메라 이동). 한 변 200(<code>MINIMAP_SIZE</code>), 한 칸 = 한 도트, 밝은 테두리. 도시는 흰색 3x3, 병사·개척자는 하늘색, 밝힌 곳의 해적·해적선은 빨강</li>
+<li><strong>왼쪽 아래</strong>: 건설 메뉴(아래), 그 위에 도시 목록(5.3)과 전체 수리 버튼</li>
+<li><strong>아래 가운데</strong>: 선택 줄(고른 유닛의 병종별 인원 "창병 4 · 장궁병 2"와 들어 있는 부대 번호, 개척자를 고르면 "도시 세우기")</li>
 <li>건물·도시를 클릭하면 <strong>그 건물 바로 위에</strong> 패널이 뜬다(레벨업·수리·생산 대기열). 패널은 건물을 따라가고, 위에 자리가 없으면 아래에 뜨며 화면 밖으로 나가지 않는다. 배경은 불투명하다. 패널이 열린 채 <strong>다른 UI를 누르면 닫힌다</strong>.</li>
-<li><strong>건설 메뉴</strong>: <strong>하단 왼쪽</strong>에 카테고리 버튼 4개가 있고, 누르면 <strong>그 위로 목록이 펼쳐진다</strong>(드롭다운). 건물을 고르거나 바깥을 누르면 닫힌다. 연구로 아직 해금되지 않은 건물은 목록에 <strong>보이지 않고</strong>, 해금되면 나타난다(골드가 모자란 건물은 보이되 누를 수 없다). 보일 건물이 하나도 없으면 "연구 시 새로운 건물이 해금됩니다"를 표시한다.</li>
-<li><strong>생산</strong>: 집, 밭, 낚시터 · <strong>군사·해상</strong>: 병영, 항구, 방어탑 · <strong>상업</strong>: 시장, 교역소 · <strong>과학</strong>: 도서관, 천문대</li>
-<li>목록 항목은 "이름 비용 · 효과"를 보여 주고, 연구가 필요하거나 골드가 모자라면 어둡게 표시하며 이유를 툴팁으로 알려 준다. 건물을 하나 지으면 설치 모드와 목록이 닫힌다.</li>
+<li><strong>건설 메뉴</strong>: <strong>하단 왼쪽</strong>에 건설 아이콘과 카테고리 <strong>아이콘 버튼 5개</strong>(상업 동전·생산 밀·군사 칼·해상 키·과학 플라스크, 이름은 툴팁)가 있고, 누르면 <strong>그 위 줄에 건물 버튼이 가로로 펼쳐진다</strong>. 건물 버튼은 네모 칸에 이름과 비용이다. 건물을 고르거나 바깥을 누르면 닫힌다. 연구로 아직 해금되지 않은 건물은 목록에 <strong>보이지 않고</strong>, 해금되면 나타난다(골드가 모자란 건물은 보이되 누를 수 없다). 보일 건물이 하나도 없으면 "연구 시 새로운 건물이 해금됩니다"를 표시한다.</li>
+<li><strong>상업</strong>: 시장, 교역소 · <strong>생산</strong>: 길, 집, 밭, 낚시터, 광산 · <strong>군사</strong>: 병영, 방어탑, 대장간 · <strong>해상</strong>: 항구, 조선소, 등대 · <strong>과학</strong>: 도서관, 천문대</li>
+<li>건물 버튼에 마우스를 올리면 <strong>버튼 바로 위에 설명 칸</strong>("이름 비용 · 효과")이 뜬다. 골드가 모자라면 어둡게 표시한다. 건물을 하나 지으면 설치 모드와 목록이 닫힌다.</li>
 </ul>
 <h3 id="73">7.3 이동과 경로</h3>
 <ul>
@@ -2090,6 +2091,11 @@ docs/          기획서 (.gdignore), balance_log.md 밸런스 회차 기록
 <td>0.2.42</td>
 <td>2026-12-09</td>
 <td><strong>도트 화면 기본 끔</strong><br>- 게임을 시작하면 도트 화면(낮은 해상도·외곽선 후처리)을 끈 원래 해상도로 그린다. P키로 다시 켤 수 있다<br>- 빛 3단계(그림자/중간/밝음으로 끊기)를 빼고 부드러운 기본 빛으로</td>
+</tr>
+<tr>
+<td>0.2.43</td>
+<td>2026-12-09</td>
+<td><strong>HUD 배치 개편</strong> (<code>ref/UI_ref.png</code>)<br>- 왼쪽 위 자원(아이콘)·웨이브 패널, 위 가운데 다음 웨이브(적 아이콘 ×n), 오른쪽 알림 로그, 오른쪽 아래 연구 버튼+미니맵, 왼쪽 아래 아이콘 건설 메뉴(가로 펼침, 위에 설명 칸)<br>- 카테고리 군사·해상을 군사와 해상으로 나눠 5개<br>- HUD 글자 13(숫자 15, 보조 11)으로 줄임. HUD 아이콘 <code>tools/make_hud_icons.py</code></td>
 </tr>
 <tr>
 <td>0.2.27</td>

@@ -12,18 +12,18 @@ func _initialize() -> void:
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
 	gs.gold = 1000
-	# 군사·해상 카테고리에 방어탑이 있다
-	fails += _check(main.dropdown_lists[1].get_child_count() == 7 and main.build_buttons.has(Balance.TOWER) and main.build_buttons.has(Balance.SHIPYARD) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사·해상 목록: 병영·항구·방어탑·대장간·조선소·등대 (사격장 보류)")
+	# 군사 카테고리에 방어탑, 해상 카테고리에 조선소가 있다
+	fails += _check(main.dropdown_lists[2].get_child_count() == 4 and main.dropdown_lists[3].get_child_count() == 4 and main.build_buttons.has(Balance.TOWER) and main.build_buttons.has(Balance.SHIPYARD) and not main.build_buttons.has(Balance.SHOOTING_RANGE), "군사: 병영·방어탑·대장간, 해상: 항구·조선소·등대 (사격장 보류)")
 	main._refresh_hud()
 	var empty_ok: bool = true
 	var some_empty: bool = false
-	for list: VBoxContainer in main.dropdown_lists: # 보이는 건물이 없을 때만 안내 문구가 보인다
+	for list: HBoxContainer in main.dropdown_lists: # 보이는 건물이 없을 때만 안내 문구가 보인다
 		var label: Button = list.get_child(list.get_child_count() - 1) as Button
 		var shown: bool = list.get_children().any(func(n: Node) -> bool: return n != label and (n as Button).visible)
 		empty_ok = empty_ok and label.text == "연구 시 새로운 건물이 해금됩니다" and label.visible == not shown
 		some_empty = some_empty or not shown
 	fails += _check(empty_ok and some_empty, "해금된 건물이 없는 목록에만 해금 안내 문구")
-	main._toggle_category(1)
+	main._toggle_category(2)
 	var wall: Vector2i = Vector2i(-1, -1) # 방어탑을 지을 땅 칸
 	for c in main.field.cells:
 		if main.field.can_build(Balance.TOWER, c): # 강·산 칸은 고르지 않는다

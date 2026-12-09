@@ -7,7 +7,29 @@ var pixel: PixelView
 var cursor: MeshInstance3D ## 건설·시작 위치 표시
 var build_id: int = 0 ## 건설 모드의 건물 종류, 0이면 건설 모드 아님
 var top_panel: PanelContainer
-var res_bar: PanelContainer ## 최상단 고정 자원바 (기획서 7.2)
+var res_bar: PanelContainer ## 왼쪽 위 자원 패널 (기획서 7.2)
+var gold_label: Label
+var food_label: Label
+var pop_label: Label ## 인구 "n/m" (기획서 6장)
+var wave_label: Label ## 웨이브 패널의 "웨이브 n/30"
+var next_wave_label: Label ## 위 가운데 "다음 웨이브: m:ss"
+var enemy_row: HBoxContainer ## 다음 웨이브 적 종류 아이콘 ×n
+var _enemy_key: String = "" ## enemy_row를 다시 만들지 판단하는 구성 문자열
+var log_box: VBoxContainer ## 오른쪽 알림 로그 (기획서 7.2)
+var build_tip: PanelContainer ## 건물 버튼 위에 뜨는 설명 칸
+var build_tip_label: Label
+const HUD_FONT: int = 13 ## HUD 글자 크기(논리 픽셀) (기획서 7.2)
+const HUD_FONT_BIG: int = 15 ## 자원·웨이브 숫자
+const HUD_FONT_SMALL: int = 11 ## 보조 설명
+const HUD_MARGIN: int = 8
+const HUD_ICON: float = 20.0 ## 자원·적 아이콘 크기
+const BUILD_ICON: float = 26.0
+const CATEGORY_SIZE: float = 36.0 ## 카테고리 아이콘 버튼 한 변
+const BUILD_BUTTON: float = 48.0 ## 건물 버튼 한 변
+const SIDE_LIFT: float = 110.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
+const LOG_MAX: int = 3 ## 알림 로그에 남기는 개수
+const LOG_LIFE: int = 6000 ## 알림이 사라지기까지(밀리초, 실제 시간)
+const ENEMY_ICONS: Dictionary = {Balance.U_PIRATE: "pirate", Balance.U_CROSSBOW: "crossbow", Balance.U_AXE: "axe", Balance.U_SHIELD: "shield", Balance.U_CAPTAIN: "captain"}
 var build_panel: PanelContainer
 var side_panel: PanelContainer
 var city_list: VBoxContainer ## 왼쪽 도시 목록: 도시마다 버튼 한 줄, 누르면 카메라가 그 도시로 (기획서 5.3)
@@ -37,13 +59,12 @@ var _tech_drag: bool = false
 const TECH_PANEL_MARGIN: Vector2 = Vector2(0.08, 0.1) ## 연구 화면 바깥 여백(화면 비율). 가로 84%·세로 80% 크기 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
 var research_toggle: Button
-var stats: Label
 var status: Label
 var wave_button: Button
 var speed_button: Button
 var category_buttons: Array[Button] = [] ## 건설 메뉴 카테고리 버튼
 var dropdown_panel: PanelContainer ## 카테고리를 누르면 위로 펼쳐지는 목록
-var dropdown_lists: Array[VBoxContainer] = []
+var dropdown_lists: Array[HBoxContainer] = []
 var open_category: int = -1
 var npc_next_time: float = -1.0 ## 교역 NPC가 다음에 올 게임 시간, 교역소가 없으면 -1 (기획서 5.6)
 var npc_leave_time: float = 0.0 ## 와 있는 NPC가 떠날 게임 시간
@@ -98,7 +119,11 @@ var _rotating: bool = false ## 가운데 버튼을 누른 채 끌어 카메라�
 var select_box: ReferenceRect ## 드래그 선택 사각형
 var rally_marker: MeshInstance3D ## 고른 병영의 집결지 깃발
 var edge_pan: bool = true ## 화면 가장자리 카메라 이동. 테스트·캡처는 끈다
-var _note: String = ""
+var _note: String = "": ## 알림. 넣으면 오른쪽 로그에 쌓인다 (기획서 7.2)
+	set(v):
+		_note = v
+		if v != "":
+			_log(v)
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
 const UNIT_PICK: float = 14.0 ## 유닛을 클릭으로 고를 때 화면에서 이 거리(논리 픽셀) 안이면 맞힌 것으로 친다
@@ -173,85 +198,99 @@ func _build_world() -> void:
 func _build_ui() -> void:
 	layer = CanvasLayer.new()
 	add_child(layer)
-	# 상단: 자원·웨이브·웨이브 시작, 그 아래 안내 문구
-	var top: VBoxContainer = VBoxContainer.new()
-	var row: HBoxContainer = HBoxContainer.new()
-	# 골드·식량·연구포인트는 최상단 고정바로 분리 (기획서 7.2)
-	stats = Label.new()
+	# HUD 배치는 ref/UI_ref.png를 따른다 (기획서 7.2)
+	var hud_theme: Theme = Theme.new()
+	hud_theme.default_font_size = HUD_FONT
+	# 왼쪽 위: 자원 패널 → 웨이브 패널 → 유물 줄
+	var left_col: VBoxContainer = VBoxContainer.new()
+	left_col.theme = hud_theme
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(left_col)
+	left_col.position = Vector2(HUD_MARGIN, HUD_MARGIN)
+	var res_box: VBoxContainer = VBoxContainer.new()
+	res_box.add_theme_constant_override("separation", 2)
+	gold_label = _icon_row(res_box, "gold")
+	food_label = _icon_row(res_box, "food")
+	pop_label = _icon_row(res_box, "pop")
 	res_bar = PanelContainer.new()
-	res_bar.add_child(stats)
+	res_bar.add_child(res_box)
 	res_bar.visible = false
-	layer.add_child(res_bar)
-	res_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 0)
-	relic_bar = HBoxContainer.new() # 유물이 없어도 자리는 비워 둔다 (기획서 5.7)
-	relic_bar.add_theme_constant_override("separation", 4)
-	relic_bar.position = Vector2(10, 44)
-	relic_bar.custom_minimum_size = Vector2(0, 40)
-	layer.add_child(relic_bar)
+	left_col.add_child(res_bar)
+	var top: VBoxContainer = VBoxContainer.new()
+	wave_label = Label.new()
+	wave_label.add_theme_font_size_override("font_size", HUD_FONT_BIG)
+	top.add_child(wave_label)
+	var row: HBoxContainer = HBoxContainer.new()
 	wave_button = Button.new()
+	wave_button.tooltip_text = "다음 웨이브를 앞당겨 부르고 남은 시간만큼 골드를 받습니다"
 	wave_button.pressed.connect(call_wave)
 	row.add_child(wave_button)
 	pause_button = Button.new()
+	pause_button.tooltip_text = "일시정지 (Space)"
 	pause_button.pressed.connect(toggle_pause)
 	row.add_child(pause_button)
 	speed_button = Button.new()
 	speed_button.pressed.connect(cycle_speed)
 	speed_button.text = "배속 x1"
 	row.add_child(speed_button)
+	top.add_child(row)
 	trade_button = Button.new()
 	trade_button.text = "교역 NPC 방문!"
 	trade_button.modulate = Color(1.0, 0.9, 0.4)
 	trade_button.visible = false
 	trade_button.pressed.connect(_toggle_trade)
-	row.add_child(trade_button)
-	top.add_child(row)
-	status = Label.new()
+	top.add_child(trade_button)
+	status = Label.new() # 조작 안내 (알림은 오른쪽 로그로)
+	status.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(230, 0)
 	top.add_child(status)
 	top_panel = PanelContainer.new()
 	top_panel.add_child(top)
-	layer.add_child(top_panel)
-	top_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 10)
-	top_panel.position.y = 44 + RELIC_ROW # 고정바와 유물 줄 아래
-	# 이번 웨이브 예고는 우상단 별도 패널로 분리한다. 좁게 줄바꿈해 필드를 덜 가린다 (기획서 7.2)
+	left_col.add_child(top_panel)
+	relic_bar = HBoxContainer.new() # 유물이 없어도 자리는 비워 둔다 (기획서 5.7)
+	relic_bar.add_theme_constant_override("separation", 4)
+	relic_bar.custom_minimum_size = Vector2(0, RELIC_ROW - 4.0)
+	left_col.add_child(relic_bar)
+	# 위 가운데: 다음 웨이브 (기획서 6장, 7.2)
+	var wbox: VBoxContainer = VBoxContainer.new()
+	next_wave_label = Label.new()
+	next_wave_label.add_theme_font_size_override("font_size", HUD_FONT_BIG)
+	wbox.add_child(next_wave_label)
+	enemy_row = HBoxContainer.new()
+	enemy_row.add_theme_constant_override("separation", 10)
+	wbox.add_child(enemy_row)
 	wave_info = Label.new()
+	wave_info.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
 	wave_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wave_info.custom_minimum_size = Vector2(300, 0)
+	wave_info.custom_minimum_size = Vector2(280, 0)
+	wbox.add_child(wave_info)
 	wave_panel = PanelContainer.new()
-	wave_panel.add_child(wave_info)
+	wave_panel.theme = hud_theme
+	wave_panel.add_child(wbox)
 	wave_panel.visible = false
 	layer.add_child(wave_panel)
-	wave_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
-	wave_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	wave_panel.position.y = 44 + RELIC_ROW
-	# 하단: 건설 메뉴 = 카테고리 버튼. 누르면 그 위로 건물 목록이 펼쳐진다 (기획서 7.2)
-	var bar: HBoxContainer = HBoxContainer.new()
-	var drop_box: VBoxContainer = VBoxContainer.new()
-	for i in Balance.CATEGORIES.size():
-		var cat: Dictionary = Balance.CATEGORIES[i]
-		var cb: Button = Button.new()
-		cb.text = cat["name"] + " ▲"
-		cb.custom_minimum_size.x = 120
-		cb.pressed.connect(_toggle_category.bind(i))
-		category_buttons.append(cb)
-		bar.add_child(cb)
-		var list: VBoxContainer = VBoxContainer.new()
-		list.visible = false
-		for id in cat["ids"]:
-			var b: Button = Button.new()
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.custom_minimum_size.x = 380
-			b.pressed.connect(_on_build_button.bind(id))
-			build_buttons[id] = b
-			list.add_child(b)
-		var empty: Button = Button.new() # 해금된 건물이 없을 때만 보인다. 건설 버튼과 같은 모양, 누를 수 없음. 목록의 마지막 자식 (기획서 7.2)
-		empty.text = "연구 시 새로운 건물이 해금됩니다"
-		empty.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		empty.custom_minimum_size.x = 380
-		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		empty.focus_mode = Control.FOCUS_NONE
-		list.add_child(empty)
-		dropdown_lists.append(list)
-		drop_box.add_child(list)
+	wave_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, HUD_MARGIN)
+	wave_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# 오른쪽 아래: 알림 로그 → 연구 버튼 → 미니맵 (기획서 7.2)
+	var right_col: VBoxContainer = VBoxContainer.new()
+	right_col.theme = hud_theme
+	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_box = VBoxContainer.new()
+	log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_col.add_child(log_box)
+	research_toggle = Button.new()
+	var rsb: StyleBoxFlat = StyleBoxFlat.new()
+	rsb.bg_color = Color(0.3, 0.45, 0.95)
+	rsb.set_content_margin_all(6)
+	research_toggle.add_theme_stylebox_override("normal", rsb)
+	var rsb_hover: StyleBoxFlat = rsb.duplicate()
+	rsb_hover.bg_color = Color(0.4, 0.55, 1.0)
+	research_toggle.add_theme_stylebox_override("hover", rsb_hover)
+	research_toggle.add_theme_stylebox_override("pressed", rsb_hover)
+	research_toggle.visible = false
+	research_toggle.pressed.connect(_toggle_research)
+	right_col.add_child(research_toggle)
 	minimap = TextureRect.new()
 	minimap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	minimap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -266,40 +305,99 @@ func _build_ui() -> void:
 	minimap_panel.add_theme_stylebox_override("panel", frame)
 	minimap_panel.add_child(minimap)
 	minimap_panel.visible = false
-	layer.add_child(minimap_panel)
-	minimap_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
-	minimap_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	minimap_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	minimap_panel.offset_bottom -= 56 # 건설 메뉴 한 줄 위
-	minimap_panel.offset_top -= 56
+	right_col.add_child(minimap_panel)
+	layer.add_child(right_col)
+	right_col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, HUD_MARGIN)
+	right_col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right_col.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# 왼쪽 아래: 건설 메뉴 = 건설 아이콘 + 카테고리 아이콘. 누르면 그 위 줄에 건물 버튼이 펼쳐진다 (기획서 7.2)
+	var bar: HBoxContainer = HBoxContainer.new()
+	var build_icon: TextureRect = _hud_icon("build", BUILD_ICON)
+	build_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	build_icon.tooltip_text = "건설"
+	build_icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	bar.add_child(build_icon)
+	var drop_box: HBoxContainer = HBoxContainer.new()
+	for i in Balance.CATEGORIES.size():
+		var cat: Dictionary = Balance.CATEGORIES[i]
+		var cb: Button = Button.new()
+		cb.icon = _hud_tex(cat["icon"])
+		cb.expand_icon = true
+		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cb.custom_minimum_size = Vector2.ONE * CATEGORY_SIZE
+		cb.tooltip_text = cat["name"]
+		cb.toggle_mode = true
+		cb.pressed.connect(_toggle_category.bind(i))
+		category_buttons.append(cb)
+		bar.add_child(cb)
+		var list: HBoxContainer = HBoxContainer.new()
+		list.visible = false
+		for id in cat["ids"]:
+			var b: Button = Button.new()
+			b.custom_minimum_size = Vector2.ONE * BUILD_BUTTON
+			b.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
+			b.pressed.connect(_on_build_button.bind(id))
+			b.mouse_entered.connect(_show_build_tip.bind(id))
+			b.mouse_exited.connect(func() -> void: build_tip.visible = false)
+			build_buttons[id] = b
+			list.add_child(b)
+		var empty: Button = Button.new() # 해금된 건물이 없을 때만 보인다. 건설 버튼과 같은 모양, 누를 수 없음. 목록의 마지막 자식 (기획서 7.2)
+		empty.text = "연구 시 새로운 건물이 해금됩니다"
+		empty.custom_minimum_size.y = BUILD_BUTTON
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		empty.focus_mode = Control.FOCUS_NONE
+		list.add_child(empty)
+		dropdown_lists.append(list)
+		drop_box.add_child(list)
 	build_panel = PanelContainer.new()
+	build_panel.theme = hud_theme
 	build_panel.add_child(bar)
 	build_panel.visible = false
 	layer.add_child(build_panel)
-	build_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 10) # 건설 메뉴는 오른쪽 아래 (기획서 7.2)
-	build_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	build_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 0)
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	dropdown_panel = PanelContainer.new()
+	dropdown_panel.theme = hud_theme
+	var dsb: StyleBoxFlat = StyleBoxFlat.new() # 건설 줄보다 어두운 띠
+	dsb.bg_color = Color(0.12, 0.12, 0.14, 0.95)
+	dsb.set_content_margin_all(5)
+	dropdown_panel.add_theme_stylebox_override("panel", dsb)
 	dropdown_panel.add_child(drop_box)
 	dropdown_panel.visible = false
 	layer.add_child(dropdown_panel)
-	# 왼쪽: 본부 레벨, 연구
+	build_tip = PanelContainer.new() # 건물 버튼 위에 뜨는 설명 칸
+	build_tip.theme = hud_theme
+	build_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tsb_tip: StyleBoxFlat = StyleBoxFlat.new() # 뒤의 도시 목록이 비치지 않게 불투명
+	tsb_tip.bg_color = Color(0.4, 0.4, 0.43)
+	tsb_tip.set_content_margin_all(6)
+	build_tip.add_theme_stylebox_override("panel", tsb_tip)
+	build_tip_label = Label.new()
+	build_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	build_tip_label.custom_minimum_size = Vector2(170, 0)
+	build_tip.add_child(build_tip_label)
+	build_tip.visible = false
+	layer.add_child(build_tip)
+	# 왼쪽, 건설 메뉴 위: 도시 목록과 전체 수리
 	var side: VBoxContainer = VBoxContainer.new()
 	city_list = VBoxContainer.new()
 	side.add_child(city_list)
-	research_toggle = Button.new()
-	research_toggle.pressed.connect(_toggle_research)
-	side.add_child(research_toggle)
 	repair_all_button = Button.new()
 	repair_all_button.pressed.connect(repair_everything)
 	side.add_child(repair_all_button)
 	side_panel = PanelContainer.new()
+	var small_theme: Theme = Theme.new()
+	small_theme.default_font_size = HUD_FONT_SMALL
+	side_panel.theme = small_theme
 	side_panel.add_child(side)
 	side_panel.visible = false
 	layer.add_child(side_panel)
-	side_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
+	side_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, HUD_MARGIN)
 	side_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN # 글자가 늘어도 화면 아래로 잘리지 않게 위로 자란다
-	# 하단 가운데: 선택 줄. 고른 유닛의 병종별 인원과 개척자의 도시 세우기 (기획서 6장, 7.2)
+	side_panel.offset_top -= SIDE_LIFT
+	side_panel.offset_bottom -= SIDE_LIFT
+	layer.move_child(build_tip, -1) # 설명 칸은 도시 목록 위에 그린다
+	# 아래 가운데: 선택 줄. 고른 유닛의 병종별 인원과 개척자의 도시 세우기 (기획서 6장, 7.2)
 	var sbar: HBoxContainer = HBoxContainer.new()
 	select_label = Label.new()
 	sbar.add_child(select_label)
@@ -307,13 +405,13 @@ func _build_ui() -> void:
 	found_button.pressed.connect(found_with_settler)
 	sbar.add_child(found_button)
 	select_panel = PanelContainer.new()
+	select_panel.theme = hud_theme
 	select_panel.add_child(sbar)
 	select_panel.visible = false
 	layer.add_child(select_panel)
-	select_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 10)
+	select_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, HUD_MARGIN)
 	select_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	select_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	select_panel.offset_bottom -= 56 # 하단 건설 메뉴와 겹치지 않게 한 줄 위에 둔다
 	select_box = ReferenceRect.new()
 	select_box.border_color = Color(0.6, 1.0, 0.6)
 	select_box.editor_only = false
@@ -353,6 +451,7 @@ func _build_ui() -> void:
 		forge_buttons[line] = fb
 		up.add_child(fb)
 	upgrade_panel = PanelContainer.new()
+	upgrade_panel.theme = hud_theme
 	var usb: StyleBoxFlat = StyleBoxFlat.new() # 필드 위에 뜨므로 뒤의 글자가 비치지 않게 불투명한 배경
 	usb.bg_color = Color(0.08, 0.1, 0.16, 0.97)
 	usb.set_content_margin_all(10)
@@ -448,6 +547,7 @@ func _build_ui() -> void:
 	tclose.pressed.connect(_toggle_trade)
 	tbox.add_child(tclose)
 	trade_panel = PanelContainer.new()
+	trade_panel.theme = hud_theme
 	var tsb: StyleBoxFlat = StyleBoxFlat.new()
 	tsb.bg_color = Color(0.12, 0.09, 0.16, 0.97)
 	tsb.set_content_margin_all(10)
@@ -460,9 +560,80 @@ func _build_ui() -> void:
 	trade_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
+## 아이콘 + 글자 한 줄을 box에 넣고 글자 Label을 돌려준다 (기획서 7.2)
+func _icon_row(box: Container, icon: String) -> Label:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_child(_hud_icon(icon, HUD_ICON))
+	var l: Label = Label.new()
+	l.add_theme_font_size_override("font_size", HUD_FONT_BIG)
+	row.add_child(l)
+	box.add_child(row)
+	return l
+
+
+func _hud_tex(icon: String) -> Texture2D:
+	return load("res://assets/ui/hud_icons/%s.png" % icon)
+
+
+func _hud_icon(icon: String, size: float) -> TextureRect:
+	var tr: TextureRect = TextureRect.new()
+	tr.texture = _hud_tex(icon)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2.ONE * size
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+## 알림을 오른쪽 로그 맨 아래에 쌓는다. 앞 알림에 말을 덧붙인 것이면 그 칸을 바꾼다 (기획서 7.2)
+func _log(text: String) -> void:
+	if log_box == null:
+		return
+	var n: int = log_box.get_child_count()
+	if n > 0:
+		var last: Label = log_box.get_child(n - 1).get_child(0)
+		if text.ends_with(last.text):
+			last.text = text
+			return
+	var pc: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.35, 0.35, 0.38, 0.9)
+	sb.set_content_margin_all(5)
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.set_meta("t", Time.get_ticks_msec())
+	var l: Label = Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pc.add_child(l)
+	log_box.add_child(pc)
+	_prune_log()
+
+
+func _prune_log() -> void:
+	var now: int = Time.get_ticks_msec()
+	var kids: Array[Node] = log_box.get_children()
+	for i in kids.size():
+		if kids.size() - i > LOG_MAX or now - int(kids[i].get_meta("t")) > LOG_LIFE:
+			log_box.remove_child(kids[i])
+			kids[i].queue_free()
+
+
+## 건물 버튼에 마우스를 올리면 펼친 줄 위에 설명 칸을 띄운다 (기획서 7.2)
+func _show_build_tip(id: int) -> void:
+	var b: Dictionary = Balance.BUILDINGS[id]
+	build_tip_label.text = "%s %dG\n%s" % [b["name"], _cost_of(id), Balance.effect_text(id, 1)]
+	if GameState.gold < _cost_of(id):
+		build_tip_label.text += "\n골드가 부족합니다"
+	build_tip.reset_size()
+	var btn: Button = build_buttons[id]
+	build_tip.position = Vector2(btn.global_position.x, dropdown_panel.global_position.y - build_tip.size.y - 4.0)
+	build_tip.visible = true
+
+
 func _over_ui() -> bool:
 	var mp: Vector2 = get_viewport().get_mouse_position()
-	for c: Control in [top_panel, res_bar, wave_panel, build_panel, minimap_panel, side_panel, upgrade_panel, research_panel, dropdown_panel, trade_panel, select_panel]:
+	for c: Control in [top_panel, res_bar, wave_panel, build_panel, minimap_panel, research_toggle, side_panel, upgrade_panel, research_panel, dropdown_panel, trade_panel, select_panel]:
 		if c.visible and c.get_global_rect().has_point(mp):
 			return true
 	return false
@@ -488,23 +659,23 @@ func _toggle_category(i: int) -> void:
 
 func _update_dropdown() -> void:
 	dropdown_panel.visible = open_category >= 0
+	build_tip.visible = false
 	for j in dropdown_lists.size():
 		dropdown_lists[j].visible = j == open_category
-		category_buttons[j].text = "%s %s" % [Balance.CATEGORIES[j]["name"], "▼" if j == open_category else "▲"]
+		category_buttons[j].set_pressed_no_signal(j == open_category)
 	if dropdown_panel.visible:
 		_refresh_hud()
 		_place_dropdown()
 
 
-## 목록을 눌린 카테고리 버튼 바로 위에 붙인다
+## 펼친 줄을 건설 메뉴 바로 위, 왼쪽 끝에 붙인다 (기획서 7.2)
 func _place_dropdown() -> void:
+	dropdown_panel.custom_minimum_size.x = build_panel.size.x
 	dropdown_panel.reset_size()
 	await get_tree().process_frame
 	if open_category < 0:
 		return
-	var btn: Button = category_buttons[open_category]
-	var x: float = clampf(btn.global_position.x, 0.0, get_viewport().get_visible_rect().size.x - dropdown_panel.size.x)
-	dropdown_panel.position = Vector2(x, btn.global_position.y - dropdown_panel.size.y - 4.0)
+	dropdown_panel.position = Vector2(build_panel.global_position.x, build_panel.global_position.y - dropdown_panel.size.y)
 
 
 ## 교역 NPC: 교역소를 지은 지 2분 뒤 처음, 그 뒤 6분마다 와서 60초 머문다 (기획서 5.6)
@@ -658,7 +829,7 @@ func start_battle() -> Battle:
 func _show_play_ui() -> void:
 	_explore()
 	_build_minimap()
-	for p: Control in [minimap_panel, res_bar, build_panel, side_panel, select_panel, wave_panel, wave_button, pause_button, speed_button]:
+	for p: Control in [minimap_panel, research_toggle, res_bar, build_panel, side_panel, select_panel, wave_panel, wave_button, pause_button, speed_button]:
 		p.visible = true
 	_refresh_relics()
 
@@ -1428,7 +1599,7 @@ func _place_upgrade_panel() -> void:
 	var at: Vector2 = pixel.unproject(field.cell_to_world(selected_cell) + Vector3(0, Field.BLOCK_H, 0))
 	var gap: float = 0.5 * view.y / _view_size() + 4.0 # 칸 절반(화면 크기) + 여백
 	var size: Vector2 = upgrade_panel.size
-	var top: float = res_bar.get_global_rect().end.y
+	var top: float = 0.0
 	var y: float = at.y - gap - size.y
 	if y < top:
 		y = at.y + gap
@@ -1791,18 +1962,41 @@ func _refresh_units() -> void:
 		rally_marker.position = field.cell_to_world(battle.rallies[selected_cell]) + Vector3(0, Field.BLOCK_H + 0.3, 0)
 
 
+## 다음 웨이브 적 종류마다 아이콘 ×n. 구성이 바뀔 때만 다시 만든다 (기획서 7.2)
+func _refresh_enemy_row(comp: Dictionary) -> void:
+	var key: String = str(comp)
+	if key == _enemy_key:
+		return
+	_enemy_key = key
+	for ch in enemy_row.get_children():
+		ch.queue_free()
+	for kind: int in comp:
+		var row: HBoxContainer = HBoxContainer.new()
+		row.tooltip_text = Balance.UNITS[kind]["name"]
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		if ENEMY_ICONS.has(kind):
+			row.add_child(_hud_icon(ENEMY_ICONS[kind], HUD_ICON))
+		var l: Label = Label.new()
+		l.add_theme_font_size_override("font_size", HUD_FONT_BIG)
+		l.text = ("×%d" if ENEMY_ICONS.has(kind) else Balance.UNITS[kind]["name"] + " ×%d") % comp[kind]
+		row.add_child(l)
+		enemy_row.add_child(row)
+
+
 func _refresh_hud() -> void:
 	var per_min: float = 60.0 / Balance.PRODUCTION_TICK # 생산 틱 수치를 분당으로 보여 준다 (기획서 2장, 7.2)
 	var inc: Vector2i = field.income(GameState.researched)
-	stats.text = "골드 %d (+%d/분) · 식량 %d (+%d/분) · 연구포인트 %d (%d/%d, +%d/분)   " % [GameState.gold, roundi(inc.x * per_min), GameState.food, roundi(inc.y * per_min), GameState.research_points, GameState.research_progress, Balance.research_threshold(GameState.research_gained), roundi(field.research_income(GameState.researched) * per_min)]
-	if battle != null: # 인구 (기획서 6장)
-		stats.text += "· 인구 %d/%d   " % [battle.pop_used(), battle.pop_cap()]
+	gold_label.text = "%d (+%d/분)" % [GameState.gold, roundi(inc.x * per_min)]
+	food_label.text = "%d (+%d/분)" % [GameState.food, roundi(inc.y * per_min)]
+	pop_label.text = "%d/%d" % [battle.pop_used(), battle.pop_cap()] if battle != null else "-" # 인구 (기획서 6장)
+	research_toggle.text = "연구 포인트 %d (%d/%d, +%d/분)" % [GameState.research_points, GameState.research_progress, Balance.research_threshold(GameState.research_gained), roundi(field.research_income(GameState.researched) * per_min)]
+	_prune_log()
 	for id in build_buttons:
 		var bb: Button = build_buttons[id]
-		bb.text = "%s %dG · %s" % [Balance.BUILDINGS[id]["name"], _cost_of(id), Balance.effect_text(id, 1)]
+		bb.text = "%s\n%dG" % [Balance.BUILDINGS[id]["name"], _cost_of(id)]
 		bb.visible = _unlocked(id) # 해금되지 않은 건물은 목록에 보이지 않는다 (기획서 7.2)
 		bb.disabled = GameState.gold < _cost_of(id)
-	for list: VBoxContainer in dropdown_lists:
+	for list: HBoxContainer in dropdown_lists:
 		var empty: Button = list.get_child(list.get_child_count() - 1) as Button
 		empty.visible = not list.get_children().any(func(n: Node) -> bool: return n != empty and (n as Button).visible)
 	trade_button.visible = npc_present
@@ -1816,12 +2010,12 @@ func _refresh_hud() -> void:
 		else:
 			tbtn.text = "유물 구매 %d골드 · 무엇이 나올지 모릅니다" % Balance.RELIC_PRICE
 		tbtn.disabled = not _trade_ok(tid)
-	research_toggle.text = "연구 (연구포인트 %d)" % GameState.research_points
 	# 이번 웨이브의 적을 미리 알려 준다. 해적의 세기는 도시 수에 따라 바뀐다 (기획서 6장)
 	var comp: Dictionary = Balance.enemy_composition(GameState.wave, GameState.run_seed, GameState.has_relic("bounty"))
 	var comp_parts: Array[String] = []
 	for kind in comp:
 		comp_parts.append("%s %d명" % [Balance.UNITS[kind]["name"], comp[kind]])
+	_refresh_enemy_row(comp)
 	wave_info.text = "웨이브 %d 예고: %s (전투력 %d · 해적선 %d척) · 체력·공격 ×%.2f" % [GameState.wave, " · ".join(comp_parts), Balance.wave_power(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.ship_count(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.enemy_mult(field.hqs.size())]
 	if not field.hqs.is_empty(): # 목표 도시 방향: 해적선은 이 도시에서 가장 가까운 가장자리에서 온다 (기획서 6장)
 		wave_info.text += " · %d번 도시 방향" % (Balance.wave_target(GameState.wave, GameState.run_seed, field.hqs.size()) + 1)
@@ -1831,8 +2025,10 @@ func _refresh_hud() -> void:
 		var info: Dictionary = Balance.UNITS[nk]
 		wave_info.text += "\n새 적: %s (체력 %d · 공격 %d%s)" % [info["name"], info["hp"], info["atk"], (" · 사거리 %.1f칸" % info["reach"]) if info.get("ranged", false) else ""]
 	wave_button.disabled = over
-	wave_button.text = "웨이브 %d/%d · 다음까지 %d:%02d · 부르기 (+%dG)" % [GameState.wave - 1, Balance.WIN_WAVE, int(wave_timer) / 60, int(wave_timer) % 60, floori(wave_timer * Balance.CALL_WAVE_GOLD)]
-	pause_button.text = "▶ 계속 (Space)" if paused else "❚❚ 일시정지 (Space)"
+	wave_label.text = "웨이브 %d/%d" % [GameState.wave - 1, Balance.WIN_WAVE]
+	next_wave_label.text = "다음 웨이브: %d:%02d" % [int(wave_timer) / 60, int(wave_timer) % 60]
+	wave_button.text = "부르기 +%dG" % floori(wave_timer * Balance.CALL_WAVE_GOLD)
+	pause_button.text = "▶ 계속" if paused else "❚❚ 일시정지"
 	if research_panel.visible:
 		_refresh_research()
 	var cities: Array[Vector2i] = _sorted_hqs()
@@ -1918,7 +2114,7 @@ func _refresh_hud() -> void:
 		s = "%s 건설: 좌클릭 배치 · 우클릭/Esc 취소" % Balance.BUILDINGS[build_id]["name"]
 	else:
 		s = battle.summary() + " · 드래그: 유닛 선택 · Ctrl+숫자: 부대 지정 · 우클릭: 이동(병영은 집결지)"
-	status.text = (_note + "\n" if _note != "" else "") + s
+	status.text = s # 알림(_note)은 오른쪽 로그로 (기획서 7.2)
 
 
 ## 도시 영역과 유닛(병사·개척자)·등대 주변을 밝힌다. 등대 범위에 처음 들어온 해적선은 알린다 (기획서 3장, 5.1.2)

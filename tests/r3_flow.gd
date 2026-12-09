@@ -18,7 +18,7 @@ func _initialize() -> void:
 	gs.gold = 1000
 	gs.food = 1000
 	main._refresh_hud()
-	fails += _check("인구 2/12" in main.stats.text, "상단에 인구 2/12 (%s)" % main.stats.text)
+	fails += _check(main.pop_label.text == "2/12", "왼쪽 위에 인구 2/12 (%s)" % main.pop_label.text)
 	fails += _check(not main.build_buttons.has(Balance.SHOOTING_RANGE), "사격장은 건설 목록에 없다")
 	# 고른 유닛이 없으면 우클릭은 아무 일도 없다
 	var walk: Vector2i = f.hq
@@ -68,7 +68,7 @@ func _initialize() -> void:
 	for _i in 105:
 		b.tick(0.1)
 	main._refresh_hud()
-	fails += _check(b.army().size() == 3 and "인구 3/12" in main.stats.text, "생산이 끝나면 인구 3/12")
+	fails += _check(b.army().size() == 3 and main.pop_label.text == "3/12", "생산이 끝나면 인구 3/12")
 	# 인구가 차면 버튼에 이유
 	while b.pop_used() < b.pop_cap():
 		b._spawn_unit(Balance.U_GUARD, f.hq)
