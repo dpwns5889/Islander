@@ -1,6 +1,6 @@
 extends SceneTree
-## 길과 통과 점검: 흙길·돌길 속도와 진화, 건물·도시는 막고 길은 지나간다, 길찾기가 길을 싸게 본다,
-## 해적이 건물 옆 칸에서 공격하고 갇히면 막는 건물을 부순다, 병사는 빈 칸에 나온다 (기획서 5.1 "길과 통과", 5.2.1)
+## 길과 통과 점검: 흙길·돌길 속도와 진화, 건물·도시도 지나간다, 길찾기가 길을 싸게 본다,
+## 둘러싸인 건물도 해적이 지나가 공격한다, 병사는 빈 칸에 나온다 (기획서 5.1 "길과 통과", 5.2.1)
 ## godot --headless --script tests/road_check.gd
 
 
@@ -14,7 +14,7 @@ func _initialize() -> void:
 	var house: Vector2i = Vector2i(8, 6)
 	f.build(Balance.ROAD, road)
 	f.build(Balance.HOUSE, house)
-	fails += _check(not f.is_passable(hq) and not f.is_passable(house) and f.is_passable(road), "도시·건물은 막고 길은 지나간다")
+	fails += _check(not f.is_passable(hq) and not f.is_passable(house) and f.is_passable(road), "도시·건물 칸은 빈 칸이 아니고 길은 빈 칸이다")
 	fails += _check(not f.targets().has(road) and f.targets().has(house) and not f.can_upgrade(road), "길은 해적이 노리지 않고 레벨업이 없다")
 	fails += _check(is_equal_approx(f.speed_mult_at(f.cell_to_world(road)), 1.2), "흙길 위 이동속도 ×1.2")
 	f.jobs[road] = {"kind": "build", "left": 5.0, "total": 5.0, "cost": 10, "to": 0}
@@ -24,14 +24,12 @@ func _initialize() -> void:
 	fails += _check(is_equal_approx(f.speed_mult_at(f.cell_to_world(road)), 1.4) and f.is_passable(road), "돌길 위 이동속도 ×1.4")
 	var nav: AStarGrid2D = f.nav(false)
 	var off: Vector2i = -f.bounds.position
-	fails += _check(nav.is_point_solid(house + off) and is_equal_approx(nav.get_point_weight_scale(road + off), 1.0 / 1.4), "길찾기: 건물은 막힌 칸, 길은 싼 칸")
-	# 건물 벽을 돌아간다: x=8 줄을 y=4~7 집으로 막고 y=8만 비운다
+	fails += _check(not nav.is_point_solid(house + off) and not nav.is_point_solid(hq + off) and is_equal_approx(nav.get_point_weight_scale(road + off), 1.0 / 1.4), "길찾기: 건물·도시도 지나가는 칸, 길은 싼 칸")
+	# 건물 벽도 곧장 지나간다: x=8 줄을 y=4~7 집으로 막는다
 	for y in [4, 5, 7]:
 		f.build(Balance.HOUSE, Vector2i(8, y))
 	var p: Array[Vector2i] = f.path(f.nav(false), Vector2i(7, 5), Vector2i(10, 5))
-	fails += _check(not p.is_empty() and p.all(func(c: Vector2i) -> bool: return f.is_passable(c)) and p.has(Vector2i(8, 8)), "건물 벽은 지나가지 않고 빈 칸으로 돌아간다")
-	var side: Array[Vector2i] = f.path(f.nav(false), Vector2i(10, 4), house)
-	fails += _check(not side.is_empty() and side.back() == Vector2i(9, 6), "건물이 목표면 4방향 옆 칸까지만 간다")
+	fails += _check(p.size() == 3 and p.has(Vector2i(8, 5)), "건물 벽을 돌아가지 않고 지나간다 (%s)" % [p])
 	# 병사는 병영 옆 빈 칸에 나오고, 이동 명령으로 건물을 누르면 옆 빈 칸으로 간다
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	var bar: Vector2i = Vector2i(6, 8)
@@ -52,13 +50,11 @@ func _initialize() -> void:
 		b.tick(0.1)
 	fails += _check(g.home != gh and f.is_passable(g.home) and f.is_passable(f.world_to_cell(g.position)), "집 칸에 건물이 들어서면 빈 칸으로 옮긴다")
 	b.free()
-	# 갇힌 목표: 방어탑을 집 4채가 둘러싸면 해적은 막는 집부터 부순다
+	# 둘러싸인 목표: 방어탑을 집 4채가 둘러싸도 해적은 집을 지나 방어탑을 공격한다 (기획서 5.1)
 	var f2: Field = _island(true) # 도시가 없으면 패배로 끝나므로 도시는 두고 경비병은 없앤다
 	var tower: Vector2i = Vector2i(9, 6)
 	f2.build(Balance.TOWER, tower)
-	var ring: Array[Vector2i] = []
 	for d in Field.DIRS:
-		ring.append(tower + d)
 		f2.build(Balance.HOUSE, tower + d)
 	var b2: Battle = Battle.new()
 	b2.setup(f2, gs)
@@ -68,12 +64,9 @@ func _initialize() -> void:
 	var pirate: Unit = b2._add_unit(Balance.U_PIRATE, f2.cell_to_world(start), 1.0)
 	pirate.island = b2.islands.get(start, -1)
 	pirate.hp = 9999.0
-	var always_free: bool = true
 	for _i in 200:
 		b2.tick(0.1)
-		always_free = always_free and f2.is_passable(f2.world_to_cell(pirate.position))
-	var hit: bool = ring.any(func(c: Vector2i) -> bool: return not f2.buildings.has(c) or f2.hp[c] < f2.max_hp(c))
-	fails += _check(hit and always_free, "갇힌 방어탑을 노린 해적은 막는 집부터 부수고, 건물 칸에 들어가지 않는다")
+	fails += _check(not f2.buildings.has(tower) or f2.hp[tower] < f2.max_hp(tower), "둘러싸인 방어탑도 해적이 집을 지나 공격한다")
 	b2.free()
 	# 모양: 옆 길 쪽으로 띠를 잇고, 없애면 이웃도 다시 그린다. 강에는 길만, 난간 달린 다리 (기획서 5.1)
 	var f3: Field = _island(false)
