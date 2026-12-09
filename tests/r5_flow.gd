@@ -45,9 +45,9 @@ func _initialize() -> void:
 	main.advance(0.1)
 	var gain: int = gs.gold - gold0
 	fails += _check(not f.ruins.has(ruin) and ((gain >= 60 and gain <= 100) or gs.research_points == rp0 + 1 or "유물 획득" in main._note) and "유적지 발견" in main._note, "유적지를 밟으면 골드 60~100, 연구포인트 +1 또는 유물 (%s)" % main._note)
-	# 예고: 목표 도시 방향
+	# 예고에 방향을 적지 않는다 (기획서 6장)
 	main._refresh_hud()
-	fails += _check("1번 도시 방향" in main.wave_info.text, "예고에 목표 도시 방향 (%s)" % main.wave_info.text)
+	fails += _check(not ("방향" in main.wave_info.text), "예고에 방향이 없다 (%s)" % main.wave_info.text)
 	# 안개 속 해적선은 숨긴다
 	main.call_wave()
 	for _i in 30:
@@ -57,8 +57,7 @@ func _initialize() -> void:
 	for s: Unit in b.ships:
 		ok_vis = ok_vis and s.visible == f.is_explored(f.world_to_cell(s.position))
 	fails += _check(ok_vis, "해적선은 밝힌 곳에서만 보인다 (%d척)" % b.ships.size())
-	var edge: Vector2i = b._edge_near(start)
-	fails += _check(not b.ships.is_empty() and b.target_city == start, "해적선은 목표 도시(첫 도시) 쪽에서 나온다 (가장자리 %s)" % edge)
+	fails += _check(not b.ships.is_empty() and b.target_city == start, "해적선의 목표는 첫 도시")
 	# 미니맵
 	main._refresh_hud()
 	fails += _check(main.minimap_panel.visible and main.minimap.texture != null and main.minimap.texture.get_size() == Vector2(f.bounds.size), "미니맵이 보인다")

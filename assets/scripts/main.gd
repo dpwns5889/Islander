@@ -1256,7 +1256,16 @@ func toggle_pause() -> void:
 
 ## 고른 유닛(또는 개척자)을 클릭한 칸으로 보낸다. 고른 것이 없으면 아무 일도 없다 (기획서 6장)
 func command_move(c: Vector2i) -> bool:
-	if battle == null or not field.is_walkable(c):
+	if battle == null:
+		return false
+	if field.terrain_at(c) == Field.SEA and not field.buildings.has(c): # 바다를 누르면 고른 전함만 간다 (기획서 6장)
+		var ships: Array = selected_units.filter(func(u: Unit) -> bool: return battle.warships.has(u))
+		if ships.is_empty():
+			return false
+		battle.command_move(c, ships)
+		_ping(c)
+		return true
+	if not field.is_walkable(c):
 		return false
 	c = field.free_cell(c) # 건물·도시 칸을 누르면 가장 가까운 빈 칸으로 간다 (기획서 5.1)
 	if _settler_alive():
@@ -2017,8 +2026,6 @@ func _refresh_hud() -> void:
 		comp_parts.append("%s %d명" % [Balance.UNITS[kind]["name"], comp[kind]])
 	_refresh_enemy_row(comp)
 	wave_info.text = "웨이브 %d 예고: %s (전투력 %d · 해적선 %d척) · 체력·공격 ×%.2f" % [GameState.wave, " · ".join(comp_parts), Balance.wave_power(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.ship_count(GameState.wave, GameState.run_seed, GameState.has_relic("bounty")), Balance.enemy_mult(field.hqs.size())]
-	if not field.hqs.is_empty(): # 목표 도시 방향: 해적선은 이 도시에서 가장 가까운 가장자리에서 온다 (기획서 6장)
-		wave_info.text += " · %d번 도시 방향" % (Balance.wave_target(GameState.wave, GameState.run_seed, field.hqs.size()) + 1)
 	if field.sea_blocked():
 		wave_info.text += "\n바닷길이 막혀 해적이 걸어서 바다를 건넙니다"
 	for nk in Balance.new_enemy_kinds(GameState.wave): # 새 종류가 처음 나오는 웨이브 안내
