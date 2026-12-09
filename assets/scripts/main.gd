@@ -26,6 +26,7 @@ const BUILD_ICON: float = 26.0
 const CATEGORY_SIZE: float = 36.0 ## 카테고리 아이콘 버튼 한 변
 const BUILD_BUTTON: float = 48.0 ## 건물 버튼 한 변
 const SIDE_LIFT: float = 110.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
+const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B] ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
 const LOG_MAX: int = 3 ## 알림 로그에 남기는 개수
 const LOG_LIFE: int = 6000 ## 알림이 사라지기까지(밀리초, 실제 시간)
 const ENEMY_ICONS: Dictionary = {Balance.U_PIRATE: "pirate", Balance.U_CROSSBOW: "crossbow", Balance.U_AXE: "axe", Balance.U_SHIELD: "shield", Balance.U_CAPTAIN: "captain"}
@@ -324,7 +325,7 @@ func _build_ui() -> void:
 		cb.expand_icon = true
 		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cb.custom_minimum_size = Vector2.ONE * CATEGORY_SIZE
-		cb.tooltip_text = cat["name"]
+		cb.tooltip_text = "%s (%s)" % [cat["name"], OS.get_keycode_string(CATEGORY_KEYS[i])]
 		cb.toggle_mode = true
 		cb.pressed.connect(_toggle_category.bind(i))
 		category_buttons.append(cb)
@@ -1653,6 +1654,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key == KEY_SPACE and not event.is_echo(): # 일시정지 (기획서 2장)
 		toggle_pause()
+		return
+	if CATEGORY_KEYS.has(key) and not event.is_echo() and build_panel.visible: # Z X C V B: 건설 카테고리 열고 닫기 (기획서 7.2)
+		_toggle_category(CATEGORY_KEYS.find(key))
 		return
 	if key >= KEY_1 and key <= KEY_9 and not event.is_echo(): # Ctrl+숫자: 부대 지정, 숫자: 부대 고르기, Shift면 더하기 (기획서 6장)
 		var ke: InputEventKey = event as InputEventKey

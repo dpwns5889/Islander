@@ -19,9 +19,14 @@ func _initialize() -> void:
 	fails += _check(main.category_buttons.size() == 5 and not main.dropdown_panel.visible, "카테고리 버튼 5개, 목록은 닫혀 있다")
 	main._toggle_category(0) # 상업
 	fails += _check(main.open_category == 0 and main.dropdown_panel.visible and main.dropdown_lists[0].visible and not main.dropdown_lists[1].visible and main.category_buttons[0].button_pressed, "상업 목록이 열리고 버튼이 눌린 모양")
-	fails += _check("교역소" in main.build_buttons[Balance.TRADING_POST].text and "시장" in main.build_buttons[Balance.MARKET].text, "목록에 시장·교역소")
+	fails += _check("교역소" in main.build_buttons[Balance.TRADING_POST].text and "시장" in main.build_buttons[Balance.MARKET].text and main.build_buttons[Balance.HOUSE].get_parent() == main.dropdown_lists[0], "상업 목록에 집·시장·교역소")
 	main._toggle_category(0)
 	fails += _check(main.open_category == -1 and not main.dropdown_panel.visible and not main.category_buttons[0].button_pressed, "다시 누르면 닫힌다")
+	for k in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]: # 단축키 Z X C V B = 상업·생산·군사·해상·과학
+		_key(main, k)
+		fails += _check(main.open_category == main.CATEGORY_KEYS.find(k), "단축키 %s로 카테고리 %d" % [OS.get_keycode_string(k), main.CATEGORY_KEYS.find(k)])
+	_key(main, KEY_B)
+	fails += _check(main.open_category == -1, "같은 단축키를 다시 누르면 닫힌다")
 	main._toggle_category(0)
 	main._toggle_category(1)
 	fails += _check(main.open_category == 1 and not main.dropdown_lists[0].visible, "다른 카테고리로 바꿀 수 있다")
@@ -83,3 +88,10 @@ func _check(ok: bool, msg: String) -> int:
 	if not ok:
 		print("실패: ", msg)
 	return 0 if ok else 1
+
+
+func _key(main: Node, k: Key) -> void:
+	var e: InputEventKey = InputEventKey.new()
+	e.keycode = k
+	e.pressed = true
+	main._unhandled_input(e)
