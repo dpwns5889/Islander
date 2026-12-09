@@ -59,8 +59,8 @@ const BUILDINGS: Dictionary = {
 
 ## 건설 메뉴 카테고리 (아래에서 위로 펼쳐지는 드롭다운). 진화 건물은 목록에 없고 진화로만 얻는다 (기획서 5.2.1, 7.2)
 const CATEGORIES: Array = [
-	{"name": "상업", "icon": "cat_commerce", "ids": [MARKET, TRADING_POST]},
-	{"name": "생산", "icon": "cat_production", "ids": [ROAD, HOUSE, FARM, FISHERY, MINE]},
+	{"name": "상업", "icon": "cat_commerce", "ids": [HOUSE, MARKET, TRADING_POST]},
+	{"name": "생산", "icon": "cat_production", "ids": [ROAD, FARM, FISHERY, MINE]},
 	{"name": "군사", "icon": "cat_military", "ids": [BARRACKS, TOWER, SMITHY]}, # 사격장은 보류: 원거리 분대도 병영이 만든다 (기획서 5.1)
 	{"name": "해상", "icon": "cat_naval", "ids": [PORT, SHIPYARD, LIGHTHOUSE]},
 	{"name": "과학", "icon": "cat_science", "ids": [LIBRARY, OBSERVATORY]},
