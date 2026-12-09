@@ -272,6 +272,7 @@ const RELICS: Dictionary = {
 	"scroll": {"grade": 1, "name": "고대 두루마리", "desc": "생산 틱마다 연구수치 +1", "color": Color(0.55, 0.4, 0.75)},
 	"banner": {"grade": 1, "name": "전사의 깃발", "desc": "모든 병사 공격 +10%", "color": Color(0.8, 0.25, 0.2)},
 	"amulet": {"grade": 1, "name": "수호의 부적", "desc": "모든 병사 체력 +10%", "color": Color(0.25, 0.5, 0.85)},
+	"guild_seal": {"grade": 1, "name": "장인 조합 인장", "desc": "확장한 건물의 이어짐 보너스 칸마다 +10%", "color": Color(0.8, 0.6, 0.3)},
 	"hawk_eye": {"grade": 0, "name": "매의 눈", "desc": "방어탑·요새 사거리 +0.5칸", "color": Color(0.6, 0.55, 0.45)},
 	"wall_stone": {"grade": 0, "name": "성벽의 돌", "desc": "건물·도시 최대 체력 +15%", "color": Color(0.5, 0.5, 0.55)},
 	"hammer": {"grade": 1, "name": "장인의 망치", "desc": "건설·레벨업·진화 시간 -20%", "color": Color(0.7, 0.45, 0.25)},
@@ -484,6 +485,25 @@ static func damage_stage(ratio: float) -> int:
 ## 병영·사격장 건물 체력 비율에 따른 병사 체력·공격 배율 (기획서 5.2.2)
 static func soldier_damage_mult(ratio: float) -> float:
 	return SOLDIER_DMG_FLOOR + (1.0 - SOLDIER_DMG_FLOOR) * clampf(ratio, 0.0, 1.0)
+
+
+## 건물 확장 (기획서 5.2.3)
+const EXPAND_MAX: int = 4 ## 한 건물의 최대 칸 수
+const EXPAND_BONUS: float = 0.05 ## 완공된 칸이 하나 늘 때마다 생산 +5%
+const RELIC_EXPAND_BONUS: float = 0.10 ## 장인 조합 인장이 있으면 칸마다 +10%
+
+
+## 화살표로 넓힐 수 있는 건물: 밭(농장)·집(저택)
+static func expandable(id: int) -> bool:
+	return id == HOUSE or id == MANSION or id == FARM or id == FARMSTEAD
+
+
+## 확장한 1칸의 값: 그 레벨까지의 1칸 투자 골드. 진화 건물은 기본 건물 최고 레벨 + 진화비 + 진화 뒤 강화비
+static func expand_cost(id: int, level: int) -> int:
+	for base: int in BUILDINGS:
+		if evolve_to(base) == id:
+			return invested(base, max_level(base)) + evolve_cost(id) + invested(id, level) - int(BUILDINGS[id]["cost"])
+	return invested(id, level)
 
 
 ## 건물에 들인 골드: 건설비 + level까지의 강화비 (기획서 5.2.2)

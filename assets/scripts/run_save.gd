@@ -41,6 +41,7 @@ static func capture(main: Node) -> Dictionary:
 		"game": _gs().to_dict(),
 		"map_seed": main.map_seed,
 		"buildings": blds,
+		"groups": _groups(f),
 		"jobs": jobs,
 		"cities": cities,
 		"hq_lost": f.hq_lost,
@@ -59,6 +60,15 @@ static func capture(main: Node) -> Dictionary:
 			"trade_sold": main.trade_sold.keys(), "repairing": _cells(main.repairing.keys()),
 			"zoom": main._zoom, "pitch": main._pitch, "yaw": main._yaw, "pan": _v3(main._pan)},
 	}
+
+
+## 확장한 건물마다 칸 목록(처음 칸부터)
+static func _groups(f: Field) -> Array:
+	var out: Array = []
+	for c: Vector2i in f.groups:
+		if f.anchor(c) == c:
+			out.append(_cells(f.members(c)))
+	return out
 
 
 static func _unit(u: Unit) -> Dictionary:
@@ -88,6 +98,8 @@ static func restore_state(main: Node, d: Dictionary) -> void:
 		var c: Vector2i = _to_v2(e["c"])
 		f.build(int(e["id"]), c, int(e["lv"]))
 		f.hp[c] = float(e["hp"])
+	for g: Array in d.get("groups", []): # 확장한 건물 (기획서 5.2.3). 옛 저장은 모두 1칸
+		f.set_group(_to_cells(g))
 	var b: Battle = main.start_battle()
 	for u in b.boats: # 항구 보트는 저장한 보트로 다시 놓는다
 		u.queue_free()

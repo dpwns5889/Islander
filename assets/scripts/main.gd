@@ -843,6 +843,8 @@ func try_build(c: Vector2i) -> bool:
 ## 건물·도시를 골라 패널을 연다. 둘 다 아니면 선택을 푼다 (기획서 5.2)
 func select_building(c: Vector2i) -> bool:
 	selected_cell = c if field.buildings.has(c) or field.hqs.has(c) else Vector2i(-1, -1)
+	if field.buildings.has(c) and not field.is_building(c): # 확장한 건물은 처음 칸으로 다룬다. 짓는 중인 새 칸은 그 칸(취소용) (기획서 5.2.3)
+		selected_cell = field.anchor(c)
 	_refresh_hud()
 	return selected_cell.x >= 0
 
@@ -922,14 +924,15 @@ func repair_everything() -> bool:
 	if cost <= 0 or GameState.gold < cost:
 		return false
 	for c in field.targets():
-		_start_repair(c)
+		if field.anchor(c) == c: # 확장한 건물은 한 번만 (기획서 5.2.3)
+			_start_repair(c)
 	return true
 
 
 func _repair_all_cost() -> int:
 	var total: int = 0
 	for c in field.targets():
-		if can_repair(c):
+		if field.anchor(c) == c and can_repair(c):
 			total += field.repair_cost(c)
 	return total
 
@@ -950,9 +953,13 @@ func upgrade_selected() -> bool:
 		return true
 	if not field.buildings.has(selected_cell) or field.hp_ratio(selected_cell) < 1.0: # 파손되면 먼저 수리한다 (기획서 5.2.2)
 		return false
+	var cells_n: int = field.members(selected_cell).size() # 확장한 건물은 칸 수만큼 (기획서 5.2.3)
+	for m: Vector2i in field.members(selected_cell):
+		if field.jobs.has(m): # 넓히는 공사 중에는 레벨업·진화하지 않는다
+			return false
 	if selected_cell.x >= 0 and _can_evolve(selected_cell):
 		var to: int = Balance.evolve_to(field.buildings[selected_cell])
-		var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to))
+		var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to)) * cells_n
 		if not GameState.spend(ecost):
 			return false
 		field.start_job(selected_cell, "evolve", ecost, to)
@@ -961,7 +968,7 @@ func upgrade_selected() -> bool:
 		return true
 	if selected_cell.x < 0 or not field.can_upgrade(selected_cell) or _upgrade_locked(selected_cell):
 		return false
-	var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(field.buildings[selected_cell], field.levels[selected_cell] + 1))
+	var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(field.buildings[selected_cell], field.levels[selected_cell] + 1)) * cells_n
 	if not GameState.spend(cost):
 		return false
 	field.start_job(selected_cell, "upgrade", cost)
@@ -1558,9 +1565,24 @@ func click() -> void:
 		select_settler(_settler_at(hc))
 	elif _unit_at(get_viewport().get_mouse_position()) != null: # 아군 유닛을 누르면 그 유닛만 (Shift면 더하기) (기획서 6장)
 		select_units([_unit_at(get_viewport().get_mouse_position())], Input.is_key_pressed(KEY_SHIFT))
+	elif field.arrow_cells.has(hc): # 확장 화살표 (기획서 5.2.3)
+		try_expand(hc)
 	else:
 		select_units([])
 		select_building(hc)
+
+
+## 고른 건물을 n칸으로 넓힌다: 그 레벨까지의 1칸 투자 골드, 새로 짓기와 같은 공사 (기획서 5.2.3)
+func try_expand(n: Vector2i) -> bool:
+	if selected_cell.x < 0 or not field.expand_targets(selected_cell).has(n):
+		return false
+	var cost: int = Balance.expand_cost(field.buildings[selected_cell], field.levels[selected_cell])
+	if not GameState.spend(cost):
+		return false
+	field.expand(selected_cell, n)
+	field.start_job(n, "build", cost)
+	_refresh_hud()
+	return true
 
 
 ## 본부를 위치 순서로 정렬한 목록 (왼쪽 패널 표시용)
@@ -1579,7 +1601,8 @@ func _hq_name(h: Vector2i) -> String:
 
 ## 건물 패널의 체력·파손 설명 (기획서 5.2.2)
 func _damage_text(c: Vector2i) -> String:
-	var text: String = "체력 %d / %d" % [ceili(field.hp[c]), ceili(field.max_hp(c))]
+	var ghp: Vector2 = field.group_hp(c) # 확장한 건물은 합친 체력 (기획서 5.2.3)
+	var text: String = "체력 %d / %d" % [ceili(ghp.x), ceili(ghp.y)]
 	var stage: int = Balance.damage_stage(field.hp_ratio(c))
 	if stage > 0:
 		text += " · 파손 %d단계" % stage
@@ -1862,6 +1885,7 @@ func _refresh_hud() -> void:
 	if selected_cell.x >= 0 and not field.buildings.has(selected_cell) and not field.hqs.has(selected_cell):
 		selected_cell = Vector2i(-1, -1)
 	upgrade_panel.visible = selected_cell.x >= 0
+	field.show_arrows(field.expand_targets(selected_cell) if build_id == 0 and field.buildings.has(selected_cell) else ([] as Array[Vector2i]), selected_cell) # 확장 화살표 (기획서 5.2.3)
 	var fix: int = field.repair_cost(selected_cell)
 	repair_button.visible = fix > 0
 	repair_button.text = "수리 중…" if repairing.has(selected_cell) else "수리 %dG" % fix
@@ -1874,15 +1898,22 @@ func _refresh_hud() -> void:
 	elif upgrade_panel.visible:
 		var bid: int = field.buildings[selected_cell]
 		var lv: int = field.levels[selected_cell]
-		upgrade_title.text = "%s Lv %d" % [Balance.BUILDINGS[bid]["name"], lv]
+		var cells_n: int = field.members(selected_cell).size()
+		upgrade_title.text = "%s Lv %d" % [Balance.BUILDINGS[bid]["name"], lv] + (" · %d칸" % cells_n if cells_n > 1 else "")
 		upgrade_effect.text = Balance.effect_text(bid, lv)
+		if cells_n > 1: # 이어짐 보너스 (기획서 5.2.3)
+			upgrade_effect.text += "
+칸마다 위 효과 · 이어짐 보너스 +%d%%" % roundi(field.group_bonus(selected_cell) * 100.0)
+		if not field.expand_targets(selected_cell).is_empty():
+			upgrade_effect.text += "
+노란 화살표 칸을 눌러 넓히기 %dG" % Balance.expand_cost(bid, lv)
 		if bid == Balance.TRADING_POST and not field.is_post_open(selected_cell):
 			upgrade_effect.text += "\n⚠ 물가가 막혀 NPC가 오지 못합니다"
 		if bid == Balance.FISHERY or bid == Balance.FISH_VILLAGE: # 이 낚시터의 실제 생산량
 			upgrade_effect.text = "식량 +%d (이어진 물가 %d칸)" % [field.fishing_food(selected_cell), field.fishing_cells(selected_cell)]
 		var off: bool # 버튼 끄기는 끝에서 한 번만 정한다: 갱신 중 잠깐이라도 껐다 켜면 누르고 있던 클릭이 사라진다
 		if field.can_upgrade(selected_cell):
-			var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(bid, lv + 1))
+			var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(bid, lv + 1)) * cells_n
 			upgrade_button.text = "레벨 %d로 강화 %dG" % [lv + 1, cost]
 			upgrade_button.tooltip_text = "다음 레벨: " + Balance.effect_text(bid, lv + 1)
 			off = GameState.gold < cost or _upgrade_locked(selected_cell)
@@ -1890,7 +1921,7 @@ func _refresh_hud() -> void:
 				upgrade_button.tooltip_text = "필요 연구: " + Balance.TECHS[_upgrade_need(selected_cell)]["name"]
 		elif Balance.evolve_to(bid) > 0: # 레벨 3 기본 건물: 진화 (기획서 5.2.1)
 			var to: int = Balance.evolve_to(bid)
-			var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to))
+			var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to)) * cells_n
 			upgrade_button.text = "진화: %s %dG" % [Balance.BUILDINGS[to]["name"], ecost]
 			upgrade_button.tooltip_text = "진화 후 레벨 1: " + Balance.effect_text(to, 1)
 			off = GameState.gold < ecost or not _can_evolve(selected_cell)

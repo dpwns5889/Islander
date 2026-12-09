@@ -42,7 +42,7 @@ func _initialize() -> void:
 		var id: String = tmp.random_new_relic(rng)
 		seen[id] = true
 		tmp.relics.append(id)
-	fails += _check(seen.size() == Balance.RELICS.size() and tmp.random_new_relic(rng) == "", "12번 뽑으면 12종이 다 나오고 그 뒤엔 없다")
+	fails += _check(seen.size() == Balance.RELICS.size() and tmp.random_new_relic(rng) == "", "종류 수만큼 뽑으면 다 나오고 그 뒤엔 없다")
 	# 등급 비율: 비어 있을 때 첫 뽑기 2000번 → 일반 60·희귀 30·전설 10%, 유적지(희귀까지)는 전설 0
 	var cnt: Array[int] = [0, 0, 0]
 	var ruin_legend: int = 0

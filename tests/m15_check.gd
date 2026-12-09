@@ -55,7 +55,7 @@ func _initialize() -> void:
 	f.upgrade(Vector2i(3, 8))
 	fails += _check(f.fishing_food(Vector2i(3, 8)) == Balance.fishing_food(open_cells, 3), "낚시터 레벨 3: 식량 ×2")
 	# 거래 데이터
-	fails += _check(Balance.RELIC_PRICE == 500 and Balance.RELICS.size() == 12 and Balance.TRADE_INTERVAL == 360.0, "유물 12종 500골드, 방문 간격 6분")
+	fails += _check(Balance.RELIC_PRICE == 500 and Balance.RELICS.size() == 13 and Balance.TRADE_INTERVAL == 360.0, "유물 13종 500골드, 방문 간격 6분")
 	# 일회성 수비병
 	# 효과음
 	var sfx: AudioStreamWAV = load("res://assets/audio/sfx/npc_visit.wav")

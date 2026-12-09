@@ -838,19 +838,23 @@ func can_upgrade(c: Vector2i) -> bool:
 
 ## 건물 레벨을 한 단계 올린다. 체력도 새 최대치로 채운다 (기획서 5.2)
 func upgrade(c: Vector2i) -> void:
-	levels[c] += 1
-	hp[c] = max_hp(c)
-	(_nodes[c][1] as Label3D).text = _label_text(c)
-	_tint(c)
+	for m: Vector2i in members(c): # 확장한 건물은 모든 칸이 같이 오른다 (기획서 5.2.3)
+		levels[m] += 1
+		hp[m] = max_hp(m)
+		(_nodes[m][1] as Label3D).text = _label_text(m)
+		_tint(m)
 
 
 ## 레벨 3 건물을 진화 건물 to로 바꾼다: 새 건물 레벨 1에서 시작한다 (기획서 5.2.1)
 func evolve(c: Vector2i, to: int) -> void:
-	variants.erase(c)
-	for n: Node in _nodes[c]:
-		n.queue_free()
-	_nodes.erase(c)
-	build(to, c, 1)
+	for m: Vector2i in members(c): # 확장한 건물은 모든 칸이 같이 진화한다 (기획서 5.2.3)
+		variants.erase(m)
+		for n: Node in _nodes[m]:
+			n.queue_free()
+		_nodes.erase(m)
+		build(to, m, 1)
+	if groups.has(c):
+		set_group(members(c)) # 연결 조각 색을 새 건물에 맞춘다
 
 
 func _label_text(c: Vector2i) -> String:
@@ -1001,6 +1005,15 @@ func performance(c: Vector2i) -> float:
 
 ## c의 건물·본부를 가득 고치는 값, 멀쩡하면 0 (기획서 5.2.2)
 func repair_cost(c: Vector2i) -> int:
+	if groups.has(c): # 확장한 건물은 칸마다 수리비의 합 (기획서 5.2.3)
+		var sum: int = 0
+		for m: Vector2i in members(c):
+			sum += _cell_repair_cost(m)
+		return sum
+	return _cell_repair_cost(c)
+
+
+func _cell_repair_cost(c: Vector2i) -> int:
 	if hp_ratio(c) >= 1.0:
 		return 0
 	var rm: float = (Balance.RELIC_REPAIR_MULT if relics.has("tools_kit") else 1.0) # 수리공의 도구 (기획서 5.7)
@@ -1012,7 +1025,7 @@ func repair_cost(c: Vector2i) -> int:
 func total_repair_cost() -> int:
 	var total: int = 0
 	for c in targets():
-		total += repair_cost(c)
+		total += _cell_repair_cost(c)
 	return total
 
 
@@ -1020,11 +1033,11 @@ func total_repair_cost() -> int:
 func repair(c: Vector2i) -> void:
 	if hqs.has(c):
 		hqs[c] = hq_max(c)
+		_tint(c)
 	elif buildings.has(c):
-		hp[c] = max_hp(c)
-	else:
-		return
-	_tint(c)
+		for m: Vector2i in members(c):
+			hp[m] = max_hp(m)
+			_tint(m)
 
 
 ## 적이 노리는 칸: 건물과 살아 있는 본부
@@ -1056,12 +1069,19 @@ func damage(c: Vector2i, amount: float) -> bool:
 			return true
 		_tint(c)
 	elif buildings.has(c):
-		hp[c] -= amount
-		if hp[c] <= 0.0: # 파괴되면 빈 땅이 되고 복구되지 않는다. 다시 지어야 한다 (기획서 5.2)
+		var ms: Array[Vector2i] = members(c)
+		var total: float = 0.0
+		for m in ms:
+			total += max_hp(m)
+		for m in ms: # 확장한 건물은 체력을 합쳐 쓴다: 모든 칸이 같은 비율로 깎인다 (기획서 5.2.3)
+			hp[m] -= amount * max_hp(m) / total
+		if hp[c] <= 0.0: # 파괴되면 빈 땅이 되고 복구되지 않는다. 다시 지어야 한다 (기획서 5.2). 확장한 건물은 모든 칸이 같이
 			buildings_lost[buildings[c]] = int(buildings_lost.get(buildings[c], 0)) + 1
-			_forget(c)
+			for m in ms:
+				_forget(m)
 		else:
-			_tint(c)
+			for m in ms:
+				_tint(m)
 	return false
 
 
@@ -1070,7 +1090,10 @@ func heal(c: Vector2i, frac: float) -> bool:
 	if hqs.has(c):
 		hqs[c] = minf(hq_max(c), hqs[c] + hq_max(c) * frac)
 	elif buildings.has(c):
-		hp[c] = minf(max_hp(c), hp[c] + max_hp(c) * frac)
+		for m: Vector2i in members(c):
+			hp[m] = minf(max_hp(m), hp[m] + max_hp(m) * frac)
+			_tint(m)
+		return hp_ratio(c) >= 1.0
 	else:
 		return true
 	_tint(c)
@@ -1283,15 +1306,15 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		if not _counts(c, owner): # 영역 밖 건물은 생산하지 않는다 (기획서 5.3)
 			continue
 		if buildings[c] == Balance.HOUSE or buildings[c] == Balance.MANSION:
-			gold += Balance.house_gold(levels[c], buildings[c]) * (house_mult + _market_bonus(c)) * performance(c)
+			gold += Balance.house_gold(levels[c], buildings[c]) * (house_mult + _market_bonus(c) + group_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.MINE:
 			gold += Balance.MINE_GOLD_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.SMELTER:
 			gold += Balance.SMELTER_GOLD_LV[levels[c] - 1] * performance(c)
 		elif buildings[c] == Balance.FARM:
-			food += Balance.FARM_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c)) * performance(c)
+			food += Balance.FARM_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c) + group_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.FARMSTEAD:
-			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c)) * performance(c)
+			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c) + group_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.FISHERY or buildings[c] == Balance.FISH_VILLAGE:
 			food += fishing_food(c) * fish_mult
 	gold += Balance.HQ_BASE_GOLD * (hqs.size() if owner.x == -999 else 1) # 살아 있는 본부마다 기본 골드 (기획서 5.1)
@@ -1447,6 +1470,12 @@ func take_ruin(c: Vector2i) -> bool:
 
 ## 건물을 지운다(노드·체력·레벨). 부서질 때와 건설 취소 때
 func _forget(c: Vector2i) -> void:
+	if groups.has(c): # 확장한 건물에서 칸이 빠지면 남은 칸을 다시 잇는다 (기획서 5.2.3)
+		var rest: Array[Vector2i] = members(c)
+		rest.erase(c)
+		groups.erase(c)
+		_link(c)
+		set_group(rest)
 	var was_road: bool = _is_road_cell(c)
 	for n: Node in _nodes[c]:
 		n.queue_free()
@@ -1536,3 +1565,134 @@ func cancel_job(c: Vector2i) -> int:
 func _end_job(c: Vector2i) -> void:
 	(jobs[c]["label"] as Node).queue_free()
 	jobs.erase(c)
+
+
+## ---- 건물 확장 (기획서 5.2.3) ----
+var groups: Dictionary = {} ## 확장한 건물의 칸 → 그 건물의 칸 목록(모든 칸이 같은 배열). 1칸 건물은 없다
+var _links: Dictionary = {} ## 칸 → 오른쪽·아래 칸과 잇는 조각 노드들
+var _arrows: Array[Node] = [] ## 확장 화살표 노드
+var arrow_cells: Array[Vector2i] = [] ## 지금 화살표가 뜬 칸
+
+
+## c가 속한 건물의 모든 칸 (1칸 건물은 [c])
+func members(c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [c]
+	if groups.has(c):
+		out.assign(groups[c])
+	return out
+
+
+## 건물을 대표하는 칸(처음 지은 칸): 패널·레벨업 공사는 이 칸으로 다룬다
+func anchor(c: Vector2i) -> Vector2i:
+	return members(c)[0]
+
+
+## 칸들을 한 건물로 묶고 연결 조각을 다시 만든다
+func set_group(ms: Array[Vector2i]) -> void:
+	for m in ms:
+		if ms.size() > 1:
+			groups[m] = ms
+		else:
+			groups.erase(m)
+	for m in ms:
+		_link(m)
+
+
+## 넓힐 수 있는 칸: 밭·집 무리, 최대 크기 전, 공사·파손이 없을 때, 같은 도시 영역의 지을 수 있는 이웃 칸
+func expand_targets(c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not buildings.has(c) or not Balance.expandable(buildings[c]):
+		return out
+	var ms: Array[Vector2i] = members(c)
+	if ms.size() >= Balance.EXPAND_MAX:
+		return out
+	for m in ms:
+		if jobs.has(m) or hp_ratio(m) < 1.0:
+			return out
+	var own: Vector2i = owner_of(c)
+	for m in ms:
+		for d in DIRS:
+			var n: Vector2i = m + d
+			if not out.has(n) and can_build(buildings[c], n) and owner_of(n) == own:
+				out.append(n)
+	return out
+
+
+## c의 건물을 n칸으로 넓힌다: 같은 종류·레벨. 공사 시작과 비용은 부르는 쪽이 한다
+func expand(c: Vector2i, n: Vector2i) -> void:
+	var ms: Array[Vector2i] = members(c)
+	build(buildings[c], n, levels[c])
+	ms.append(n)
+	set_group(ms)
+
+
+## 이어짐 보너스: 완공된 칸 n개면 +5% × (n − 1), 장인 조합 인장은 +10% (기획서 5.2.3, 5.7)
+func group_bonus(c: Vector2i) -> float:
+	if not groups.has(c):
+		return 0.0
+	var n: int = 0
+	for m in members(c):
+		if not is_building(m):
+			n += 1
+	return (Balance.RELIC_EXPAND_BONUS if relics.has("guild_seal") else Balance.EXPAND_BONUS) * maxi(0, n - 1)
+
+
+## 합친 체력: x = 지금, y = 최대
+func group_hp(c: Vector2i) -> Vector2:
+	var v: Vector2 = Vector2.ZERO
+	for m in members(c):
+		v += Vector2(hp[m], max_hp(m))
+	return v
+
+
+## 한 건물의 칸 사이를 틈 없이 잇는다: 밭은 흙·작물 띠, 집은 담과 지붕
+func _link(c: Vector2i) -> void:
+	for n: Node in _links.get(c, []):
+		n.queue_free()
+	_links.erase(c)
+	if not groups.has(c) or not buildings.has(c):
+		return
+	var house: bool = buildings[c] == Balance.HOUSE or buildings[c] == Balance.MANSION
+	var parts: Array = [[Vector3(0.5, 0.3, 0.5), 0.15, Color(0.86, 0.8, 0.68)], [Vector3(0.5, 0.06, 0.62), 0.33, Color(0.7, 0.26, 0.2)]] if house \
+		else [[Vector3(0.5, 0.05, 0.62), 0.025, Color(0.42, 0.28, 0.14)], [Vector3(0.5, 0.08, 0.12), 0.06, Color(0.4, 0.7, 0.25)]] # [크기(앞·높이·옆), 높이, 색]
+	var made: Array[Node] = []
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+		if not (groups[c] as Array).has(c + d):
+			continue
+		var mid: Vector3 = (cell_to_world(c) + cell_to_world(c + d)) / 2.0
+		for p: Array in parts:
+			var sz: Vector3 = p[0]
+			var offs: Array = [0.0] if house or sz.z > 0.3 else [-0.16, 0.16] # 밭 작물은 두 줄
+			for o: float in offs:
+				var mi: MeshInstance3D = MeshInstance3D.new()
+				mi.mesh = _box(Vector3(sz.x, sz.y, sz.z) if d.x != 0 else Vector3(sz.z, sz.y, sz.x))
+				mi.material_override = Toon.material(p[2])
+				mi.position = mid + Vector3(0.0, _base_y(c) + float(p[1]), 0.0) + (Vector3(0, 0, o) if d.x != 0 else Vector3(o, 0, 0))
+				add_child(mi)
+				made.append(mi)
+	_links[c] = made
+
+
+## 확장 화살표를 cs 칸에 띄운다(건물 c에서 바깥을 가리킨다). 빈 목록이면 지운다
+func show_arrows(cs: Array[Vector2i], c: Vector2i = Vector2i(-1, -1)) -> void:
+	if cs == arrow_cells:
+		return
+	for n: Node in _arrows:
+		n.queue_free()
+	_arrows.clear()
+	arrow_cells = cs.duplicate()
+	for n: Vector2i in cs:
+		var d: Vector2i = Vector2i.ZERO
+		for dd in DIRS:
+			if members(c).has(n - dd):
+				d = dd
+				break
+		var pm: PrismMesh = PrismMesh.new()
+		pm.size = Vector3(0.42, 0.36, 0.06)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = pm
+		mi.material_override = _mat(Color(1.0, 0.85, 0.2), true)
+		mi.basis = Basis(Vector3.UP, atan2(-float(d.x), -float(d.y))) * Basis(Vector3.RIGHT, -PI / 2.0) # 꼭짓점이 바깥(d)을 향하게 눕힌다
+		mi.position = cell_to_world(n) + Vector3(0.0, _base_y(n) + 0.12, 0.0)
+		add_child(mi)
+		_arrows.append(mi)

@@ -64,6 +64,33 @@ func _initialize() -> void:
 		main.select_settler(settler)
 		main.select_building(f.hq)
 		main.toggle_settler()
+	elif mode == "expand": # 넓힌 밭 3칸·집 2칸, 밭을 고른 상태(화살표) (기획서 5.2.3)
+		f.grow_territory(f.hq, 12)
+		var farm: Vector2i = Vector2i(-1, -1)
+		var house: Vector2i = Vector2i(-1, -1)
+		for c: Vector2i in f.territory_of[f.hq]:
+			if farm.x < 0 and f.can_build(Balance.FARM, c):
+				f.build(Balance.FARM, c)
+				if f.expand_targets(c).size() >= 2:
+					farm = c
+				else:
+					f._forget(c)
+		for i in 2:
+			if farm.x >= 0 and not f.expand_targets(farm).is_empty():
+				f.expand(farm, f.expand_targets(farm)[0])
+		for c: Vector2i in f.territory_of[f.hq]:
+			if house.x < 0 and f.can_build(Balance.HOUSE, c) and (c - farm).length() > 2.0:
+				f.build(Balance.HOUSE, c)
+				if f.expand_targets(c).is_empty():
+					f._forget(c)
+				else:
+					house = c
+					f.expand(c, f.expand_targets(c)[0])
+		main.select_building(farm)
+		main._pan = f.cell_to_world(farm) - f.center_world() + Vector3(0, 0, -1.5) # 밭을 패널 아래 가운데로
+		for i in 3:
+			main._wheel_zoom(Balance.ZOOM_STEP)
+		main._update_camera()
 	elif mode == "road": # 도시 영역 안 빈 칸에 흙길을 깔고 몇 칸은 돌길로, 집 하나 (기획서 5.1)
 		var n: int = 0
 		for c: Vector2i in f.territory_of[f.hq]:
