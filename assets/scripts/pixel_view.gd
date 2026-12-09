@@ -7,7 +7,7 @@ const POST_SHADER: Shader = preload("res://assets/shaders/pixel_post.gdshader")
 const LABEL_LAYER: int = 2 ## 글자(Label3D)가 그려지는 3D 레이어 번호 (1은 일반 물체)
 
 var camera: Camera3D ## 도트 화면을 그리는 카메라(격자에 맞춰 움직인다)
-var enabled: bool = true ## 끄면 원래 해상도로 외곽선 없이 그린다. 저장하지 않아 시작은 늘 도트 (기획서 7.2)
+var enabled: bool = false ## 끄면 원래 해상도로 외곽선 없이 그린다. 저장하지 않아 시작은 늘 꺼져 있다 (기획서 7.2)
 var _post: MeshInstance3D
 var _pm: ShaderMaterial ## 외곽선 후처리 재질
 var _sub: SubViewport
@@ -53,6 +53,7 @@ func _ready() -> void:
 	_post.material_override = _pm
 	_post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	camera.add_child(_post)
+	_post.visible = enabled
 	_post.position = Vector3(0, 0, -1)
 	# 글자 전용 화면: 원래 해상도로 그려 도트 위에 얹는다
 	var front: CanvasLayer = CanvasLayer.new()

@@ -59,7 +59,7 @@ pre{background:#f4f4f4;padding:1rem;overflow:auto}code{background:#f4f4f4;paddin
 </nav><main><h1 id="biomedefender">BiomeDefender (가칭) — 기획서</h1>
 <ul>
 <li>최종 수정: 2026-12-09</li>
-<li>게임 버전: 0.2.41</li>
+<li>게임 버전: 0.2.42</li>
 <li>엔진: Godot 4.7.2, GDScript, 3D (로우폴리), PC 마우스 전용</li>
 </ul>
 <h2 id="1">1. 개요</h2>
@@ -1458,10 +1458,10 @@ docs/          기획서 (.gdignore), balance_log.md 밸런스 회차 기록
 <li><strong>회전</strong>: <strong>좌클릭을 누른 채 끌면</strong> 회전한다. 가로는 좌우 360°, 세로는 기울기(아래로 끌수록 위에서 본다, 35~90°). 감도는 논리 화면 1픽셀당 0.3°(<code>CAM_ROTATE_SENS</code>). 누른 자리에서 <strong>6픽셀</strong>(<code>CAM_DRAG_THRESHOLD</code>) 넘게 끌면 회전이고, 그보다 짧으면 놓을 때 선택·건설 클릭이 된다.</li>
 <li><strong>확대</strong>: 휠, 중심은 화면 중앙. 배율 0.4~3배(배율 1에서 세로 13.5칸)이고, 판이 시작되면 1배로 시작 개척자를 비춘다. 미니맵(R5)을 클릭하면 그곳으로 간다.</li>
 <li><strong>도트 화면</strong>: 3D를 낮은 해상도로 그려 정수 배로 확대해 도트처럼 보이게 한다(<code>PixelView</code>, 셰이더는 <code>assets/shaders/</code>).</li>
-<li><strong>켜고 끄기(테스트용)</strong>: 게임 중 <strong>P키</strong>로 도트 화면을 켜고 끈다(화면 버튼 없음). 끄면 원래 해상도로 외곽선 없이 그리고, 빛 3단계는 그대로다. 설정은 저장하지 않으며 <strong>게임을 시작할 때는 항상 도트 화면</strong>이다.</li>
+<li><strong>켜고 끄기(테스트용)</strong>: 게임 중 <strong>P키</strong>로 도트 화면을 켜고 끈다(화면 버튼 없음). 끄면 원래 해상도로 외곽선 없이 그린다. 설정은 저장하지 않으며 <strong>게임을 시작할 때는 항상 꺼져 있다</strong>(원래 해상도, 0.2.42).</li>
 <li><strong>모델이 있는 건물에는 이름 글자를 두지 않는다</strong>(글자가 모델을 가린다). 이름과 레벨은 건물을 클릭하면 패널에 나온다.</li>
 <li><strong>작게 그려 키우기</strong>: 세로 <strong>360픽셀</strong>(<code>PIXEL_HEIGHT</code>)로 그리고 최근접 필터로 키운다(1080p는 3배, 1440p는 4배). 색을 섞지 않는다. 글자(건물 이름·도시 레벨업 바와 그 글자)는 도트로 뭉개지지 않게 <strong>원래 해상도로 따로 얹는다</strong>(3D 레이어 2). 땅 칸은 블록 위에 윗면 판을 0.002 띄워 한 겹 더 덮는다(칸 경계에 걸린 도트에 블록 옆면이 어두운 점으로 비치지 않게). UI 패널은 원래 해상도다. 마우스 좌표는 도트 화면 기준으로 바꿔 쓴다.</li>
-<li><strong>빛 3단계</strong>: 건물·유닛·땅은 <code>toon.gdshader</code>로 빛을 그림자(주변광만) / 중간 / 밝음 3칸으로 끊는다. 반투명 미리보기·커서·유적 표시는 그대로다.</li>
+<li><strong>빛</strong>: 건물·유닛·땅은 <code>toon.gdshader</code>로 그리며 빛은 끊지 않고 면 각도에 따라 부드럽게 밝아진다(0.2.42에서 빛 3단계를 뺐다).</li>
 <li><strong>외곽선</strong>: 후처리 셰이더가 깊이가 크게 바뀌는 곳(물체 바깥 1도트)만 어둡게 칠한다. 면이 꺾이는 곳을 밝게 칠하는 <strong>모서리 빛은 없다</strong>(밭처럼 1~2도트짜리 작은 형태를 덮어 버린다)(화면을 읽지 않고 반투명 덮개로 칠해서 격자선·영역선·설치 미리보기 같은 반투명 물체가 지워지지 않는다). Forward+ 렌더러가 필요하다.</li>
 <li><strong>격자선</strong>: 흰색 불투명도 50%, 도트 화면에서는 확대·회전과 상관없이 <strong>1도트</strong>, 도트 화면을 끄면 2픽셀(1080p)로 그린다(<code>assets/shaders/grid.gdshader</code>). 바다에만 보이고 땅 위에는 그리지 않는다. 도트를 꺼도 화면을 부드럽게 보정하지 않는다(선이 번지지 않게).</li>
 <li><strong>카메라 격자 맞춤</strong>: 카메라를 도트 1개 단위로만 옮기고 남은 차이는 화면을 밀어 메운다. 휠 줌 중에는 도트 크기가 바뀌어 한 번 다시 맞춰진다.</li>
@@ -2085,6 +2085,11 @@ docs/          기획서 (.gdignore), balance_log.md 밸런스 회차 기록
 <td>0.2.41</td>
 <td>2026-12-09</td>
 <td><strong>연구 아이콘</strong><br>- 연구 화면 버튼을 글자 대신 벡터풍 아이콘으로(도형으로 그림, 굵은 외곽선): 핵심 노드 32×32 마름모, 작은 노드 16×16 둥근 네모, 가지 색 테두리. 이름은 툴팁<br>- 마친 연구 초록·고른 연구 노랑 테두리, 열 수 없는 연구는 어둡게. 노드 간격을 아이콘에 맞춰 좁히고 확대 범위 0.6~3배<br>- 아이콘 48개를 <code>tools/make_tech_icons.py</code>로 생성(<code>assets/ui/tech_icons/</code>, 128·64픽셀을 줄여 표시)</td>
+</tr>
+<tr>
+<td>0.2.42</td>
+<td>2026-12-09</td>
+<td><strong>도트 화면 기본 끔</strong><br>- 게임을 시작하면 도트 화면(낮은 해상도·외곽선 후처리)을 끈 원래 해상도로 그린다. P키로 다시 켤 수 있다<br>- 빛 3단계(그림자/중간/밝음으로 끊기)를 빼고 부드러운 기본 빛으로</td>
 </tr>
 <tr>
 <td>0.2.27</td>

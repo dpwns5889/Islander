@@ -1429,7 +1429,7 @@ func add_ruin(c: Vector2i) -> void:
 	bm.size = Vector3(0.36, 0.14, 0.36)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = bm
-	mi.material_override = _mat(Color(1.0, 0.9, 0.2), true) # 밝은 노란 표시, 빛 3단계 없이 (기획서 7.2)
+	mi.material_override = _mat(Color(1.0, 0.9, 0.2), true) # 밝은 노란 표시, 빛 없이 (기획서 7.2)
 	mi.position = cell_to_world(c) + Vector3(0.0, BLOCK_H + 0.07, 0.0)
 	mi.visible = is_explored(c)
 	add_child(mi)
