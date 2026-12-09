@@ -45,7 +45,7 @@ func _initialize() -> void:
 		if args.size() > 3:
 			main._toggle_category(int(args[3]))
 		else:
-			gs.researched["math"] = true
+			gs.researched["measures"] = true
 			main._toggle_category(0)
 	elif mode == "npc":
 		gs.researched["commerce"] = true
@@ -109,7 +109,7 @@ func _initialize() -> void:
 		for _z in 4: # 모델이 보이게 확대
 			main._wheel_zoom(Balance.ZOOM_STEP)
 	elif mode == "prep":
-		for t in ["settlement", "math", "archery"]:
+		for t in ["settlement", "math", "mining", "archery"]:
 			gs.researched[t] = true
 		gs.research_points = 2
 		_build(main, [Balance.HOUSE, Balance.FARM, Balance.BARRACKS, Balance.PORT])
