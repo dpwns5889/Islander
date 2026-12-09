@@ -38,13 +38,13 @@ func _initialize() -> void:
 	fails += _check(not Instant.upgrade(main), "철기 제작 전에는 레벨 3 강화 불가")
 	fails += _check(main.research("ironwork") and Instant.upgrade(main) and main.field.levels[barracks] == 3, "철기 제작 뒤에는 레벨 3 강화")
 	# 공학: 레벨업 비용 할인, 건설비는 그대로
-	var path: Array[String] = ["tools", "irrigation", "waterwheel", "masonry", "construction", "archery", "fortification", "engineering"]
+	var path: Array[String] = ["irrigation", "waterwheel", "tools", "masonry", "construction", "archery", "fortification", "engineering"]
 	var all_ok: bool = true
 	for id: String in path:
 		all_ok = main.research(id) and all_ok
 	fails += _check(all_ok, "공학까지 연구")
 	fails += _check(main._cost_of(Balance.HOUSE) == 20 and gs.upgrade_discounted(20) == 16, "공학: 건설 20, 레벨업 20 → 16골드")
-	fails += _check(main.research("math") and main.research("measures") and main.research("currency") and main.research("commerce"), "수학·도량형·화폐·상업 연구")
+	fails += _check(main.research("math") and main.research("measures") and main.research("commerce") and main.research("currency"), "수학·도량형·상업·화폐 연구")
 	main.set_build(0)
 	main._toggle_research()
 	fails += _check(main.research_panel.visible, "연구 패널이 열린다")

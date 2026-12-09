@@ -29,6 +29,7 @@ const TECH_W: float = 100.0 ## 트리 버튼 너비
 const TECH_PITCH: float = 140.0 ## 열 간격. 버튼 사이 틈으로 꺾은선이 지나간다
 const TECH_ROW: float = 80.0 ## 줄 간격 (최대 5줄). 줄 사이가 선 통로다 (기획서 5.4)
 const TECH_H: float = 36.0 ## 트리 버튼 높이
+const TECH_LANE: float = 6.0 ## 선 통로 안에서 줄마다 비켜 그리는 간격 (기획서 5.4)
 const TECH_PANEL_MARGIN: Vector2 = Vector2(0.08, 0.1) ## 연구 화면 바깥 여백(화면 비율). 가로 84%·세로 80% 크기 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
 var research_toggle: Button
@@ -1590,14 +1591,18 @@ func _tech_path(a: String, b: String) -> PackedVector2Array:
 	var gap: float = (TECH_PITCH - TECH_W) / 2.0
 	var from: Vector2 = _tech_pos(a) + Vector2(TECH_W, TECH_H / 2.0)
 	var to: Vector2 = _tech_pos(b) + Vector2(0, TECH_H / 2.0)
-	var pts: PackedVector2Array = [from, Vector2(from.x + gap, from.y)]
 	var ar: int = Balance.TECHS[a]["row"]
 	var br: int = Balance.TECHS[b]["row"]
+	var out_x: float = from.x + gap + (ar - 2) * TECH_LANE # 출발 줄마다 세로선 자리를 비켜 다른 연구의 선과 겹치지 않게 (기획서 5.4)
+	var pts: PackedVector2Array = [from, Vector2(out_x, from.y)]
+	var in_x: float = out_x
 	if int(Balance.TECHS[b]["col"]) - int(Balance.TECHS[a]["col"]) > 1:
 		var ch: int = br if br > ar else (br + 1 if br < ar or br < Balance.TECH_ROWS - 1 else br) # 통로 k는 줄 k-1과 k 사이
-		pts.append(Vector2(from.x + gap, ch * TECH_ROW))
-		pts.append(Vector2(to.x - gap, ch * TECH_ROW))
-	pts.append(Vector2(to.x - gap, to.y))
+		var ch_y: float = ch * TECH_ROW + (posmod(int(Balance.TECHS[a]["col"]), 3) - 1) * TECH_LANE # 가로 통로는 출발 열마다 비켜 그린다
+		in_x = to.x - gap + (br - 2) * TECH_LANE + TECH_LANE / 2.0 # 도착 쪽 세로선은 출발 쪽과 엇갈린 자리
+		pts.append(Vector2(out_x, ch_y))
+		pts.append(Vector2(in_x, ch_y))
+	pts.append(Vector2(in_x, to.y))
 	pts.append(to)
 	return pts
 
