@@ -25,8 +25,8 @@ var research_buttons: Dictionary = {} ## 연구 id → 버튼
 var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상세 창에 표시) (기획서 5.4)
 var tech_detail: RichTextLabel
 var tech_do_button: Button
-const TECH_BIG: Vector2 = Vector2(32, 32) ## 핵심 노드 아이콘(마름모) 크기 (기획서 5.4)
-const TECH_SMALL: Vector2 = Vector2(16, 16) ## 작은 노드(◦) 아이콘(네모) 크기
+const TECH_BIG: Vector2 = Vector2(32, 32) ## 핵심 노드 아이콘(마름모) 표시 크기, 그림은 128 (기획서 5.4)
+const TECH_SMALL: Vector2 = Vector2(16, 16) ## 작은 노드(◦) 아이콘(네모) 표시 크기, 그림은 64
 const TECH_START: Vector2 = Vector2(56, 56) ## 정착에서 깊이 1 노드까지: 가로 가지는 x, 세로 가지는 y
 const TECH_STEP: Vector2 = Vector2(48, 44) ## 깊이가 1 늘 때마다 바깥으로
 const TECH_SLOT: Vector2 = Vector2(38, 36) ## 나란한 노드 사이: 세로 가지는 x, 가로 가지는 y
@@ -369,14 +369,20 @@ func _build_ui() -> void:
 	_layout_techs()
 	var tree: Control = Control.new()
 	tree.mouse_filter = Control.MOUSE_FILTER_IGNORE # 끌기·휠은 tech_view가 받는다
-	tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST # 도트 아이콘
+	tree.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # 큰 벡터풍 아이콘을 줄여 보여 준다
 	for tid in Balance.TECHS:
 		var tb: TextureButton = TextureButton.new() # 글자 없이 아이콘, 이름은 툴팁 (기획서 5.4)
-		tb.texture_normal = load("res://assets/ui/tech_icons/%s.png" % tid)
-		var mask: BitMap = BitMap.new()
-		mask.create_from_image_alpha(tb.texture_normal.get_image())
-		tb.texture_click_mask = mask # 마름모 바깥 모서리는 누르지 않는다
+		var img: Image = (load("res://assets/ui/tech_icons/%s.png" % tid) as Texture2D).get_image()
 		tb.size = TECH_SMALL if Balance.TECHS[tid].has("bonus") else TECH_BIG
+		var mask_img: Image = img.duplicate()
+		mask_img.resize(int(tb.size.x), int(tb.size.y))
+		var mask: BitMap = BitMap.new()
+		mask.create_from_image_alpha(mask_img)
+		tb.texture_click_mask = mask # 마름모 바깥 모서리는 누르지 않는다
+		img.generate_mipmaps()
+		tb.texture_normal = ImageTexture.create_from_image(img)
+		tb.ignore_texture_size = true
+		tb.stretch_mode = TextureButton.STRETCH_SCALE
 		tb.position = tech_xy[tid] - tb.size / 2.0
 		tb.tooltip_text = Balance.TECHS[tid]["name"]
 		tb.pressed.connect(select_tech.bind(tid))
