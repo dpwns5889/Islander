@@ -11,28 +11,28 @@ func _initialize() -> void:
 		total += Balance.tech_cost(id)
 		for pre: String in Balance.tech_prereqs(id):
 			fails += _check(Balance.TECHS.has(pre) and Balance.TECHS[pre]["col"] < Balance.TECHS[id]["col"], "%s 선행 %s는 앞 열" % [id, pre])
-	fails += _check(total == 75 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 2 and Balance.tech_cost("siege") == 3, "비용은 열 0~2 1점 · 3~5 2점 · 6~9 3점, 전부 75점 (%d)" % total)
+	fails += _check(total == 70 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 2 and Balance.tech_cost("siege") == 3, "비용은 열 0~2 1점 · 3~5 2점 · 6~9 3점, 전부 70점 (%d)" % total)
 	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["archery", "ironwork"], "공통 연구 정착, 선행이 둘인 연구")
 	# 연구: 포인트와 선행 조건
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	gs.research_points = 10
 	fails += _check(not gs.can_research("toolmaking"), "정착 없이는 도구 불가")
 	fails += _check(gs.research("settlement") and gs.research_points == 9, "정착 연구")
-	fails += _check(not gs.can_research("tools"), "선행(도구) 없이는 농기구 불가")
+	fails += _check(not gs.can_research("irrigation"), "선행(도구) 없이는 관개 불가")
 	fails += _check(not gs.can_research("furnace"), "선행 없이는 용광로 불가")
 	fails += _check(gs.research("toolmaking") and gs.research_points == 8, "도구 연구: 포인트 1 소모")
-	gs.research("irrigation") # 선행이 없으면 무시
-	fails += _check(not gs.has_tech("irrigation"), "농기구 없이는 관개 불가")
+	gs.research("tools") # 선행이 없으면 무시
+	fails += _check(not gs.has_tech("tools"), "물레방아 없이는 농기구 불가 (기획서 5.4 재배치)")
 	gs.research_points = 8
-	fails += _check(gs.research("tools") and gs.research("irrigation") and gs.research("waterwheel") and gs.research_points == 1 and gs.has_tech("waterwheel"), "농기구·관개·물레방아 연구: 2·2·3점")
-	fails += _check(not gs.can_research("commerce"), "상업은 화폐가 필요하다")
+	fails += _check(gs.research("irrigation") and gs.research("waterwheel") and gs.research("tools") and gs.research_points == 3 and gs.has_tech("tools"), "관개·물레방아·농기구 연구: 1·2·2점")
+	fails += _check(not gs.can_research("currency"), "화폐는 상업이 필요하다")
 	fails += _check(not gs.research("waterwheel"), "같은 연구를 두 번 못 한다")
 	gs.research_points = 20
 	for id: String in ["masonry", "construction", "mining", "archery", "fortification"]:
 		gs.research(id)
 	gs.research_points = 0
-	fails += _check(not gs.can_research("engineering"), "포인트 부족 (공학 3점)")
-	gs.research_points = 3
+	fails += _check(not gs.can_research("engineering"), "포인트 부족 (공학 2점)")
+	gs.research_points = 2
 	fails += _check(gs.research("engineering") and gs.research_points == 0, "공학 연구 (축성·물레방아 선행)")
 	gs.researched.erase("engineering")
 	fails += _check(gs.upgrade_discounted(20) == 20, "공학 전 할인 없음")
