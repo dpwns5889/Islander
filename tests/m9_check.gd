@@ -5,14 +5,14 @@ extends SceneTree
 func _initialize() -> void:
 	var fails: int = 0
 	# 테크트리 구조: 13개, 비용은 열 번호(1~4점), 선행은 모두 존재하는 연구 (문명5식)
-	fails += _check(Balance.TECHS.size() == 35, "연구 35개")
+	fails += _check(Balance.TECHS.size() == 48, "연구 48개 (핵심 35 + 작은 노드 13)")
 	var total: int = 0
 	for id in Balance.TECHS:
 		total += Balance.tech_cost(id)
 		for pre: String in Balance.tech_prereqs(id):
-			fails += _check(Balance.TECHS.has(pre) and Balance.TECHS[pre]["col"] < Balance.TECHS[id]["col"], "%s 선행 %s는 앞 열" % [id, pre])
-	fails += _check(total == 70 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 2 and Balance.tech_cost("siege") == 3, "비용은 열 0~2 1점 · 3~5 2점 · 6~9 3점, 전부 70점 (%d)" % total)
-	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["archery", "ironwork"], "공통 연구 정착, 선행이 둘인 연구")
+			fails += _check(Balance.TECHS.has(pre) and Balance.tech_depth(pre) == Balance.tech_depth(id) - 1, "%s 부모 %s는 한 칸 안쪽" % [id, pre])
+	fails += _check(total == 92 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 1 and Balance.tech_cost("siege") == 3, "비용은 깊이 0~2 1점 · 3~4 2점 · 5 이상 3점, 전부 92점 (%d)" % total)
+	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["ironwork"], "가운데 정착, 부모는 하나")
 	# 연구: 포인트와 선행 조건
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
 	gs.research_points = 10
@@ -22,9 +22,9 @@ func _initialize() -> void:
 	fails += _check(not gs.can_research("furnace"), "선행 없이는 용광로 불가")
 	fails += _check(gs.research("toolmaking") and gs.research_points == 8, "도구 연구: 포인트 1 소모")
 	gs.research("tools") # 선행이 없으면 무시
-	fails += _check(not gs.has_tech("tools"), "물레방아 없이는 농기구 불가 (기획서 5.4 재배치)")
+	fails += _check(not gs.has_tech("tools"), "◦ 밭 1 없이는 농기구 불가 (기획서 5.4)")
 	gs.research_points = 8
-	fails += _check(gs.research("irrigation") and gs.research("waterwheel") and gs.research("tools") and gs.research_points == 3 and gs.has_tech("tools"), "관개·물레방아·농기구 연구: 1·2·2점")
+	fails += _check(gs.research("irrigation") and gs.research("waterwheel") and gs.research("s_farm1") and gs.research("tools") and gs.research_points == 0 and gs.has_tech("tools"), "관개·물레방아·◦ 밭 1·농기구 연구: 1·2·2·3점")
 	fails += _check(not gs.can_research("currency"), "화폐는 상업이 필요하다")
 	fails += _check(not gs.research("waterwheel"), "같은 연구를 두 번 못 한다")
 	gs.research_points = 20
@@ -33,7 +33,7 @@ func _initialize() -> void:
 	gs.research_points = 0
 	fails += _check(not gs.can_research("engineering"), "포인트 부족 (공학 2점)")
 	gs.research_points = 2
-	fails += _check(gs.research("engineering") and gs.research_points == 0, "공학 연구 (축성·물레방아 선행)")
+	fails += _check(gs.research("engineering") and gs.research_points == 0, "공학 연구 (축성 뒤)")
 	gs.researched.erase("engineering")
 	fails += _check(gs.upgrade_discounted(20) == 20, "공학 전 할인 없음")
 	gs.researched["engineering"] = true

@@ -90,7 +90,7 @@ func _bot() -> void:
 			break
 
 
-## 아군 전투력이 다음 웨이브보다 약하면 군사 연구 먼저(앞 단계부터), 아니면 가장 싼 연구부터. 값이 같으면 트리 앞쪽 열부터 (기획서 9.2)
+## 아군 전투력이 다음 웨이브보다 약하면 군사 연구 먼저(앞 단계부터), 아니면 가장 싼 연구부터. 값이 같으면 얕은 노드부터 (기획서 9.2)
 func _research() -> void:
 	if _army_power() < _next_wave_power():
 		for id: String in MILITARY_TECHS:
@@ -98,7 +98,7 @@ func _research() -> void:
 				return
 	var best: String = ""
 	for id: String in Balance.TECHS:
-		if gs.can_research(id) and (best == "" or [Balance.tech_cost(id), Balance.TECHS[id]["col"]] < [Balance.tech_cost(best), Balance.TECHS[best]["col"]]):
+		if gs.can_research(id) and (best == "" or [Balance.tech_cost(id), Balance.tech_depth(id)] < [Balance.tech_cost(best), Balance.tech_depth(best)]):
 			best = id
 	if best != "":
 		main.research(best)

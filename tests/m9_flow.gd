@@ -38,7 +38,7 @@ func _initialize() -> void:
 	fails += _check(not Instant.upgrade(main), "철기 제작 전에는 레벨 3 강화 불가")
 	fails += _check(main.research("ironwork") and Instant.upgrade(main) and main.field.levels[barracks] == 3, "철기 제작 뒤에는 레벨 3 강화")
 	# 공학: 레벨업 비용 할인, 건설비는 그대로
-	var path: Array[String] = ["irrigation", "waterwheel", "tools", "masonry", "construction", "archery", "fortification", "engineering"]
+	var path: Array[String] = ["archery", "fortification", "engineering"] # 전투 가지: 채광 → 궁술 → 축성 → 공학 (기획서 5.4)
 	var all_ok: bool = true
 	for id: String in path:
 		all_ok = main.research(id) and all_ok

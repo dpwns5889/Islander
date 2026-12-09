@@ -25,11 +25,15 @@ var research_buttons: Dictionary = {} ## 연구 id → 버튼
 var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상세 창에 표시) (기획서 5.4)
 var tech_detail: RichTextLabel
 var tech_do_button: Button
-const TECH_W: float = 100.0 ## 트리 버튼 너비
-const TECH_PITCH: float = 140.0 ## 열 간격. 버튼 사이 틈으로 꺾은선이 지나간다
-const TECH_ROW: float = 80.0 ## 줄 간격 (최대 5줄). 줄 사이가 선 통로다 (기획서 5.4)
-const TECH_H: float = 36.0 ## 트리 버튼 높이
-const TECH_LANE: float = 6.0 ## 선 통로 안에서 줄마다 비켜 그리는 간격 (기획서 5.4)
+const TECH_BIG: Vector2 = Vector2(100, 36) ## 핵심 노드 버튼 크기 (기획서 5.4)
+const TECH_SMALL: Vector2 = Vector2(76, 26) ## 작은 노드(◦) 버튼 크기
+const TECH_START: Vector2 = Vector2(150, 140) ## 정착에서 깊이 1 노드까지: 가로 가지는 x, 세로 가지는 y
+const TECH_STEP: Vector2 = Vector2(125, 64) ## 깊이가 1 늘 때마다 바깥으로
+const TECH_SLOT: Vector2 = Vector2(120, 46) ## 나란한 노드 사이: 세로 가지는 x, 가로 가지는 y
+const TECH_ZOOM: Vector2 = Vector2(0.4, 1.5) ## 연구 화면 확대 범위
+var tech_xy: Dictionary = {} ## 연구 id → 트리 안 가운데 좌표 (정착이 원점)
+var tech_view: Control ## 연구 트리를 끌고 확대하는 창
+var _tech_drag: bool = false
 const TECH_PANEL_MARGIN: Vector2 = Vector2(0.08, 0.1) ## 연구 화면 바깥 여백(화면 비율). 가로 84%·세로 80% 크기 (기획서 5.4)
 var tech_lines: Control ## 연구 선행 연결선을 그리는 판
 var research_toggle: Button
@@ -356,30 +360,34 @@ func _build_ui() -> void:
 	upgrade_panel.add_child(up)
 	upgrade_panel.visible = false
 	layer.add_child(upgrade_panel)
-	# 가운데: 연구 패널 (최대 4줄, 38개, 문명5식) (기획서 5.4)
+	# 가운데: 연구 패널 (가지식 트리) (기획서 5.4)
 	var rbox: VBoxContainer = VBoxContainer.new()
 	var rtitle: Label = Label.new()
 	rtitle.text = "연구 — 고르면 오른쪽에 내용이 나옵니다 (취소 없음)"
 	rbox.add_child(rtitle)
-	# 문명5식 연구 화면: 열은 왼쪽에서 오른쪽, 선행 연구에서 후속 연구로 선을 긋는다 (기획서 5.4)
+	# 가지식 연구 화면: 정착에서 네 방향으로 뻗는 나무, 끌어서 움직이고 휠로 확대 (기획서 5.4)
+	_layout_techs()
 	var tree: Control = Control.new()
-	tree.custom_minimum_size = Vector2(Balance.TECH_COLS * TECH_PITCH - (TECH_PITCH - TECH_W), Balance.TECH_ROWS * TECH_ROW)
+	tree.mouse_filter = Control.MOUSE_FILTER_IGNORE # 끌기·휠은 tech_view가 받는다
 	for tid in Balance.TECHS:
 		var tb: Button = Button.new()
-		tb.size = Vector2(TECH_W, TECH_H)
-		tb.position = _tech_pos(tid)
+		tb.size = TECH_SMALL if Balance.TECHS[tid].has("bonus") else TECH_BIG
+		tb.position = tech_xy[tid] - tb.size / 2.0
+		tb.clip_text = true
+		if Balance.TECHS[tid].has("bonus"):
+			tb.add_theme_font_size_override("font_size", 13)
 		tb.pressed.connect(select_tech.bind(tid))
 		research_buttons[tid] = tb
 		tree.add_child(tb)
 	tech_lines = tree
 	tree.draw.connect(_draw_tech_lines)
-	# 트리가 넘치면 좌우로 스크롤한다. 세로 스크롤이 없어 휠도 좌우로 민다. 트리는 세로 가운데 (기획서 5.4)
-	var tree_scroll: ScrollContainer = ScrollContainer.new()
-	tree_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tree_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tree_center: CenterContainer = CenterContainer.new()
-	tree_center.add_child(tree)
-	tree_scroll.add_child(tree_center)
+	tech_view = Control.new()
+	tech_view.clip_contents = true
+	tech_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tech_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tech_view.gui_input.connect(_tech_view_input)
+	tech_view.resized.connect(func() -> void: if research_panel != null and research_panel.visible: _fit_tech_view()) # 창 크기가 바뀌면 다시 맞춘다
+	tech_view.add_child(tree)
 	# 오른쪽: 고른 연구의 자세한 내용과 연구 버튼
 	var detail: VBoxContainer = VBoxContainer.new()
 	detail.custom_minimum_size = Vector2(260, 0)
@@ -394,7 +402,7 @@ func _build_ui() -> void:
 	var body: HBoxContainer = HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 20)
-	body.add_child(tree_scroll)
+	body.add_child(tech_view)
 	body.add_child(detail)
 	rbox.add_child(body)
 	var rclose: Button = Button.new()
@@ -835,6 +843,7 @@ func _toggle_research() -> void:
 	research_shade.visible = research_panel.visible
 	if research_shade.visible:
 		research_shade.move_to_front() # 나중에 만든 패널보다 위에 그린다
+		_fit_tech_view()
 	if battle != null:
 		battle.speed_scale = _speed() # 연구 화면이 열려 있으면 시간이 멈춘다 (기획서 5.4)
 	_refresh_hud()
@@ -954,7 +963,7 @@ func upgrade_selected() -> bool:
 
 ## 건설비. 길드는 -15% (반올림) (기획서 5.4)
 func _cost_of(id: int) -> int:
-	return roundi(Balance.BUILDINGS[id]["cost"] * (1.0 - Balance.GUILD_BUILD_DISCOUNT if GameState.has_tech("guilds") else 1.0))
+	return roundi(Balance.BUILDINGS[id]["cost"] * (1.0 - (Balance.GUILD_BUILD_DISCOUNT if GameState.has_tech("guilds") else 0.0) - Balance.tech_bonus(GameState.researched, "build_cost")))
 
 
 ## c에 지금 고른 건물을 지을 때의 건설비. 강 위 길(다리)은 2배 (기획서 5.1)
@@ -1559,10 +1568,6 @@ func _hq_name(h: Vector2i) -> String:
 	return str(_sorted_hqs().find(h) + 1)
 
 
-func _tech_pos(id: String) -> Vector2:
-	return Vector2(int(Balance.TECHS[id]["col"]) * TECH_PITCH, int(Balance.TECHS[id]["row"]) * TECH_ROW + (TECH_ROW - TECH_H) / 2.0)
-
-
 ## 건물 패널의 체력·파손 설명 (기획서 5.2.2)
 func _damage_text(c: Vector2i) -> String:
 	var text: String = "체력 %d / %d" % [ceili(field.hp[c]), ceili(field.max_hp(c))]
@@ -1576,35 +1581,76 @@ func _damage_text(c: Vector2i) -> String:
 	return text
 
 
-## 선행 연구에서 후속 연구로 꺾은선을 긋는다. 선은 열 사이 틈과 줄 사이 통로로만 지나 버튼을 가로지르지 않는다.
-## 마친 선행의 선은 밝게, 어두운 선 위에 그린다 (기획서 5.4)
+## 부모에서 자식으로 직선을 긋는다. 마친 부모의 선은 밝게, 어두운 선 위에 그린다 (기획서 5.4)
 func _draw_tech_lines() -> void:
 	for lit: bool in [false, true]:
 		for id in Balance.TECHS:
 			for pre: String in Balance.tech_prereqs(id):
 				if GameState.has_tech(pre) == lit:
-					tech_lines.draw_polyline(_tech_path(pre, id), Color(0.5, 0.9, 0.5) if lit else Color(0.45, 0.45, 0.5), 2.0)
+					tech_lines.draw_line(tech_xy[pre], tech_xy[id], Color(0.5, 0.9, 0.5) if lit else Color(0.45, 0.45, 0.5), 2.0)
 
 
-## 선행 a → 후속 b 꺾은선. 바로 옆 열이면 틈에서 한 번 꺾고, 더 멀면 b 쪽 줄 사이 통로를 따라간다 (기획서 5.4)
-func _tech_path(a: String, b: String) -> PackedVector2Array:
-	var gap: float = (TECH_PITCH - TECH_W) / 2.0
-	var from: Vector2 = _tech_pos(a) + Vector2(TECH_W, TECH_H / 2.0)
-	var to: Vector2 = _tech_pos(b) + Vector2(0, TECH_H / 2.0)
-	var ar: int = Balance.TECHS[a]["row"]
-	var br: int = Balance.TECHS[b]["row"]
-	var out_x: float = from.x + gap + (ar - 2) * TECH_LANE # 출발 줄마다 세로선 자리를 비켜 다른 연구의 선과 겹치지 않게 (기획서 5.4)
-	var pts: PackedVector2Array = [from, Vector2(out_x, from.y)]
-	var in_x: float = out_x
-	if int(Balance.TECHS[b]["col"]) - int(Balance.TECHS[a]["col"]) > 1:
-		var ch: int = br if br > ar else (br + 1 if br < ar or br < Balance.TECH_ROWS - 1 else br) # 통로 k는 줄 k-1과 k 사이
-		var ch_y: float = ch * TECH_ROW + (posmod(int(Balance.TECHS[a]["col"]), 3) - 1) * TECH_LANE # 가로 통로는 출발 열마다 비켜 그린다
-		in_x = to.x - gap + (br - 2) * TECH_LANE + TECH_LANE / 2.0 # 도착 쪽 세로선은 출발 쪽과 엇갈린 자리
-		pts.append(Vector2(out_x, ch_y))
-		pts.append(Vector2(in_x, ch_y))
-	pts.append(Vector2(in_x, to.y))
-	pts.append(to)
-	return pts
+## 가지마다 바깥으로 자라는 나무 모양 자리: 잎 노드를 나란히 한 칸씩, 부모는 자식들의 가운데 (기획서 5.4)
+func _layout_techs() -> void:
+	var kids: Dictionary = {}
+	for id: String in Balance.TECHS:
+		for pre: String in Balance.tech_prereqs(id):
+			if not kids.has(pre):
+				kids[pre] = []
+			kids[pre].append(id)
+	tech_xy = {"settlement": Vector2.ZERO}
+	for root: String in kids["settlement"]:
+		var dir: Vector2 = Balance.TECH_BRANCHES[Balance.TECHS[root]["branch"]]
+		var raw: Dictionary = {} # id → (깊이, 나란한 순서)
+		var root_lat: float = _place_tech(root, 1, kids, [0.0], raw)
+		for id: String in raw:
+			var d: float = raw[id].x - 1.0
+			var lat: float = raw[id].y - root_lat
+			if dir.x != 0.0:
+				tech_xy[id] = Vector2(dir.x * (TECH_START.x + d * TECH_STEP.x), lat * TECH_SLOT.y)
+			else:
+				tech_xy[id] = Vector2(lat * TECH_SLOT.x, dir.y * (TECH_START.y + d * TECH_STEP.y))
+
+
+func _place_tech(id: String, depth: int, kids: Dictionary, cursor: Array, raw: Dictionary) -> float:
+	var lat: float = cursor[0]
+	if kids.has(id):
+		var lats: Array[float] = []
+		for k: String in kids[id]:
+			lats.append(_place_tech(k, depth + 1, kids, cursor, raw))
+		lat = (lats[0] + lats[-1]) / 2.0
+	else:
+		cursor[0] += 1.0
+	raw[id] = Vector2(depth, lat)
+	return lat
+
+
+## 연구 화면을 열 때: 정착을 가운데에 두고 트리 전체가 들어오게 맞춘다 (기획서 5.4)
+func _fit_tech_view() -> void:
+	await get_tree().process_frame # 패널 배치가 끝나 창 크기가 정해진 뒤
+	var ext: Vector2 = Vector2.ONE
+	for id: String in tech_xy:
+		ext = ext.max(tech_xy[id].abs() + TECH_BIG / 2.0)
+	var z: float = clampf(minf(tech_view.size.x / (2.0 * ext.x), tech_view.size.y / (2.0 * ext.y)), TECH_ZOOM.x, 1.0)
+	tech_lines.scale = Vector2(z, z)
+	tech_lines.position = tech_view.size / 2.0
+
+
+## 연구 트리 끌기(왼쪽 버튼)와 휠 확대 (기획서 5.4)
+func _tech_view_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		var mb: InputEventMouseButton = e
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_tech_drag = mb.pressed
+		elif mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			var old: float = tech_lines.scale.x
+			var z: float = clampf(old * (1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1), TECH_ZOOM.x, TECH_ZOOM.y)
+			tech_lines.position = mb.position - (mb.position - tech_lines.position) * (z / old) # 마우스 아래 점을 고정
+			tech_lines.scale = Vector2(z, z)
+		tech_view.accept_event()
+	elif e is InputEventMouseMotion and _tech_drag:
+		tech_lines.position += (e as InputEventMouseMotion).relative
+		tech_view.accept_event()
 
 
 func _refresh_research() -> void:
