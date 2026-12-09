@@ -22,7 +22,6 @@ var path: Array[Vector2i] = []
 var repath: float = 0.0
 var island: int = -1
 var crossing: bool = false ## 바닷길이 막혀 바다를 걸어 건너는 해적 (기획서 6장)
-var breach: Vector2i = Vector2i(-999, -999) ## 건물에 막혀 목표로 갈 길이 없는 해적이 먼저 부술 건물 칸 (기획서 5.1)
 var home: Vector2i = Vector2i(-1, -1) ## 병사가 지키는 집 칸: 태어난 건물, 이동 명령으로 도착한 칸 (기획서 6장)
 var order: Vector2i = Vector2i(-1, -1): ## 플레이어가 클릭해 내린 이동 명령 칸, 없으면 (-1, -1) (기획서 6장)
 	set(v):

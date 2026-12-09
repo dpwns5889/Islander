@@ -253,12 +253,12 @@ func _site(from: Vector2i) -> Vector2i:
 		for c: Vector2i in f.territory_of[h]:
 			owned[c] = true
 	var isl: int = b.islands.get(from, -1)
-	var reach: Dictionary = {f.free_cell(from): true} # 걸어서 닿는 칸 (건물·산·강에 막히면 같은 섬이어도 못 간다)
+	var reach: Dictionary = {f.free_cell(from): true} # 걸어서 닿는 칸 (산에 막히면 같은 섬이어도 못 간다, 건물은 지나간다)
 	var todo: Array[Vector2i] = [f.free_cell(from)]
 	while not todo.is_empty():
 		var c: Vector2i = todo.pop_back()
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if not reach.has(c + d) and f.is_passable(c + d):
+			if not reach.has(c + d) and f.is_walkable(c + d):
 				reach[c + d] = true
 				todo.append(c + d)
 	var best: Vector2i = Battle.NO_CELL

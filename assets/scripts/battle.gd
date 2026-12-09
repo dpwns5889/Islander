@@ -26,7 +26,6 @@ var _fx: Array = [] ## 방어탑 공격 선 표시 {node, t}
 var _queue: Array[int] = [] ## 아직 해적선에 태우지 않은 적 종류(강한 적이 먼저)
 var sea_nav: AStarGrid2D
 var cross_nav: AStarGrid2D ## 바다를 건너는 해적용 길찾기 (필요할 때 만든다) (기획서 6장)
-var terrain_nav: AStarGrid2D ## 건물을 무시한 땅 길찾기: 갇힌 해적이 막는 건물을 찾는다 (필요할 때 만든다) (기획서 5.1)
 var _nav_key: int = 0 ## 마지막으로 길찾기 격자를 만든 때의 건물·도시 상태 (기획서 7.3)
 var islands: Dictionary = {} ## 땅 칸 → 섬 번호
 const NO_CELL: Vector2i = Vector2i(-999, -999)
@@ -667,26 +666,7 @@ func _walk(u: Unit, goal: Vector2i, dt: float) -> void:
 		u.path = field.path(nav, here, goal)
 		if u.path.is_empty() and here == goal: # 목표 칸 안이면 가운데까지 걷는다
 			u.path = [goal]
-		elif u.path.is_empty() and Balance.ENEMY_KINDS.has(u.kind) and not _beside(here, goal):
-			_find_breach(u, here, goal)
 	_follow(u, dt)
-
-
-## a와 b가 4방향으로 붙어 있는지
-func _beside(a: Vector2i, b: Vector2i) -> bool:
-	return absi(a.x - b.x) + absi(a.y - b.y) == 1
-
-
-## 건물에 막혀 goal로 갈 길이 없는 해적: 건물을 무시한 경로에서 처음 막는 건물(도시 포함)을 부술 목표로 삼고 그 앞까지 걷는다 (기획서 5.1)
-func _find_breach(u: Unit, here: Vector2i, goal: Vector2i) -> void:
-	if terrain_nav == null:
-		terrain_nav = field.nav_terrain()
-	var route: Array[Vector2i] = field.path(terrain_nav, here, goal)
-	for i in route.size():
-		if not field.is_passable(route[i]):
-			u.breach = route[i]
-			u.path = route.slice(0, i)
-			return
 
 
 ## 사거리 밖이면 다가가고, 사거리 안이면 공격 준비가 됐는지를 돌려 준다
@@ -799,7 +779,7 @@ func _push_apart(units: Array[Unit], sea: bool) -> void:
 func _nudge(u: Unit, push: Vector3, sea: bool) -> void:
 	var np: Vector3 = u.position + push
 	var c: Vector2i = field.world_to_cell(np)
-	var ok: bool = (field.terrain_at(c) == Field.SEA) if sea else field.is_passable(c) # 건물·도시 칸으로는 밀려나지 않는다 (기획서 5.1)
+	var ok: bool = (field.terrain_at(c) == Field.SEA) if sea else field.is_walkable(c) # 건물·도시 칸으로도 밀린다 (기획서 5.1)
 	if u.crossing and field.terrain_at(c) == Field.SEA: # 바다를 건너는 해적은 바다 칸에서도 밀린다 (기획서 6장)
 		ok = true
 	if ok:
@@ -839,18 +819,6 @@ func _pirate_turn(u: Unit, dt: float) -> void:
 				best_d = d
 				tpos = w.position
 				tunit = w
-	if u.breach != NO_CELL and not field.targets().has(u.breach): # 막던 건물이 부서졌다
-		u.breach = NO_CELL
-	if tunit == null and u.breach != NO_CELL: # 갇혔으면 막는 건물부터 부순다 (기획서 5.1)
-		tpos = field.cell_to_world(u.breach)
-		tcell = u.breach
-		if _engage(u, tpos, dt, NO_CELL, Balance.BUILDING_EDGE):
-			u.cooldown = Balance.ATTACK_INTERVAL
-			u.lunge(tpos)
-			_sfx("hit")
-			if field.damage(tcell, u.atk):
-				gs.lose_share(Balance.HQ_LOSS_RATE)
-		return
 	var tower_first: bool = tunit == null # 같은 섬에 아군 병사가 없으면 방어탑부터 공격한다 (기획서 6장)
 	if tower_first:
 		tower_first = false

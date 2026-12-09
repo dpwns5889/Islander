@@ -366,8 +366,7 @@ func is_walkable(c: Vector2i) -> bool:
 	return cells.has(c) and cells[c] != Piece.MOUNTAIN
 
 
-## 땅 유닛이 지나갈 수 있는 칸: 걸을 수 있는 땅이고 도시·건물이 없다. 길만은 지나간다 (기획서 5.1 "길과 통과")
-## 섬 판정은 건물과 상관없이 is_walkable로 한다
+## 유닛이 멈춰 설 수 있는 빈 칸: 걸을 수 있는 땅이고 도시·건물이 없다(길은 된다). 지나가는 것은 건물과 상관없이 is_walkable (기획서 5.1 "길과 통과")
 func is_passable(c: Vector2i) -> bool:
 	return is_walkable(c) and not hqs.has(c) and (not buildings.has(c) or Balance.is_road(buildings[c]))
 
@@ -1161,24 +1160,10 @@ func nav(sea: bool, enemy: bool = false) -> AStarGrid2D:
 	for y in ext.size.y:
 		for x in ext.size.x:
 			var c: Vector2i = ext.position + Vector2i(x, y)
-			var walkable: bool = (terrain_at(c) == SEA and not buildings.has(c)) if sea else is_passable(c)
+			var walkable: bool = (terrain_at(c) == SEA and not buildings.has(c)) if sea else is_walkable(c) # 건물·도시도 지나간다 (기획서 5.1)
 			a.set_point_solid(Vector2i(x, y), not walkable)
 			if not sea and road_at(c) != 0:
 				a.set_point_weight_scale(Vector2i(x, y), 1.0 / Balance.ROAD_SPEED[road_at(c)])
-	return a
-
-
-## 건물·도시를 무시한 4방향 땅 길찾기 격자: 갇힌 해적이 막는 건물을 찾을 때 쓴다 (기획서 5.1)
-func nav_terrain() -> AStarGrid2D:
-	var ext: Rect2i = bounds
-	var a: AStarGrid2D = AStarGrid2D.new()
-	a.region = Rect2i(0, 0, ext.size.x, ext.size.y)
-	a.cell_size = Vector2.ONE
-	a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER # 막는 건물 바로 앞 칸이 4방향 옆 칸이 되게
-	a.update()
-	for y in ext.size.y:
-		for x in ext.size.x:
-			a.set_point_solid(Vector2i(x, y), not is_walkable(ext.position + Vector2i(x, y)))
 	return a
 
 
