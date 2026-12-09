@@ -9,7 +9,6 @@ var build_id: int = 0 ## 건설 모드의 건물 종류, 0이면 건설 모드 �
 var top_panel: PanelContainer
 var res_bar: PanelContainer ## 왼쪽 위 자원 패널 (기획서 7.2)
 var gold_label: Label
-var food_label: Label
 var pop_label: Label ## 인구 "n/m" (기획서 6장)
 var wave_label: Label ## 웨이브 패널의 "웨이브 n/30"
 var next_wave_label: Label ## 위 가운데 "다음 웨이브: m:ss"
@@ -210,7 +209,6 @@ func _build_ui() -> void:
 	var res_box: VBoxContainer = VBoxContainer.new()
 	res_box.add_theme_constant_override("separation", 2)
 	gold_label = _icon_row(res_box, "gold")
-	food_label = _icon_row(res_box, "food")
 	pop_label = _icon_row(res_box, "pop")
 	res_bar = PanelContainer.new()
 	res_bar.add_child(res_box)
@@ -264,6 +262,7 @@ func _build_ui() -> void:
 	wave_info.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
 	wave_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wave_info.custom_minimum_size = Vector2(280, 0)
+	wave_info.visible = false # 세부 내용은 패널 툴팁으로만 (기획서 7.2)
 	wbox.add_child(wave_info)
 	wave_panel = PanelContainer.new()
 	wave_panel.theme = hud_theme
@@ -381,6 +380,7 @@ func _build_ui() -> void:
 	# 왼쪽, 건설 메뉴 위: 도시 목록과 전체 수리
 	var side: VBoxContainer = VBoxContainer.new()
 	city_list = VBoxContainer.new()
+	city_list.visible = false # 도시 목록은 화면에 두지 않는다 (기획서 7.2)
 	side.add_child(city_list)
 	repair_all_button = Button.new()
 	repair_all_button.pressed.connect(repair_everything)
@@ -461,9 +461,6 @@ func _build_ui() -> void:
 	layer.add_child(upgrade_panel)
 	# 가운데: 연구 패널 (가지식 트리) (기획서 5.4)
 	var rbox: VBoxContainer = VBoxContainer.new()
-	var rtitle: Label = Label.new()
-	rtitle.text = "연구 — 고르면 오른쪽에 내용이 나옵니다 (취소 없음)"
-	rbox.add_child(rtitle)
 	# 가지식 연구 화면: 정착에서 네 방향으로 뻗는 나무, 끌어서 움직이고 휠로 확대 (기획서 5.4)
 	_layout_techs()
 	var tree: Control = Control.new()
@@ -1987,7 +1984,6 @@ func _refresh_hud() -> void:
 	var per_min: float = 60.0 / Balance.PRODUCTION_TICK # 생산 틱 수치를 분당으로 보여 준다 (기획서 2장, 7.2)
 	var inc: Vector2i = field.income(GameState.researched)
 	gold_label.text = "%d (+%d/분)" % [GameState.gold, roundi(inc.x * per_min)]
-	food_label.text = "%d (+%d/분)" % [GameState.food, roundi(inc.y * per_min)]
 	pop_label.text = "%d/%d" % [battle.pop_used(), battle.pop_cap()] if battle != null else "-" # 인구 (기획서 6장)
 	research_toggle.text = "연구 포인트 %d (%d/%d, +%d/분)" % [GameState.research_points, GameState.research_progress, Balance.research_threshold(GameState.research_gained), roundi(field.research_income(GameState.researched) * per_min)]
 	_prune_log()
@@ -2053,6 +2049,8 @@ func _refresh_hud() -> void:
 	repair_all_button.visible = all_cost > 0
 	repair_all_button.text = "전체 수리 %dG" % all_cost
 	repair_all_button.disabled = GameState.gold < all_cost
+	side_panel.visible = repair_all_button.visible and res_bar.visible # 도시 목록이 없어 수리할 때만
+	wave_panel.tooltip_text = wave_info.text
 	field.refresh_hq_bars() # 도시 옆 레벨업 바 (기획서 5.3)
 	_refresh_minimap()
 	if selected_cell.x >= 0 and not field.buildings.has(selected_cell) and not field.hqs.has(selected_cell):
@@ -2113,8 +2111,9 @@ func _refresh_hud() -> void:
 	elif build_id != 0:
 		s = "%s 건설: 좌클릭 배치 · 우클릭/Esc 취소" % Balance.BUILDINGS[build_id]["name"]
 	else:
-		s = battle.summary() + " · 드래그: 유닛 선택 · Ctrl+숫자: 부대 지정 · 우클릭: 이동(병영은 집결지)"
+		s = "" # 전투 요약·조작 안내는 보여 주지 않는다 (기획서 7.2)
 	status.text = s # 알림(_note)은 오른쪽 로그로 (기획서 7.2)
+	status.visible = s != ""
 
 
 ## 도시 영역과 유닛(병사·개척자)·등대 주변을 밝힌다. 등대 범위에 처음 들어온 해적선은 알린다 (기획서 3장, 5.1.2)

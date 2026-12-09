@@ -10,7 +10,7 @@ func _initialize() -> void:
 	await process_frame
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
-	fails += _check(main.wave_info.visible and "웨이브 1 예고: 해적 2명 (전투력 2 · 해적선 1척)" in main.wave_info.text, "1웨이브 예고: " + main.wave_info.text)
+	fails += _check(main.wave_panel.visible and "웨이브 1 예고: 해적 2명 (전투력 2 · 해적선 1척)" in main.wave_info.text, "1웨이브 예고: " + main.wave_info.text)
 	var before: String = main.wave_info.text
 	main.field.hqs[Vector2i(-50, -50)] = Balance.HQ_HP # 도시가 늘면 해적의 세기(배율)가 예고에 반영된다
 	main._refresh_hud()
@@ -25,7 +25,7 @@ func _initialize() -> void:
 	gs.wave = 1
 	main.call_wave()
 	main._refresh_hud()
-	fails += _check(main.wave_info.visible and "웨이브 2 예고" in main.wave_info.text, "웨이브가 오면 예고는 다음 웨이브로 바뀐다: " + main.wave_info.text)
+	fails += _check(main.wave_panel.visible and "웨이브 2 예고" in main.wave_info.text, "웨이브가 오면 예고는 다음 웨이브로 바뀐다: " + main.wave_info.text)
 	print("적 예고 흐름 점검 실패 %d건" % fails)
 	quit(fails)
 
