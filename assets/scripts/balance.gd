@@ -162,7 +162,7 @@ const RUIN_GOLD: Vector2i = Vector2i(60, 100) ## 유적지 골드 보상 범위
 const RUIN_RELIC_CHANCE: float = 0.1 ## 유적지에서 유물을 얻을 확률 (다 모았으면 골드) (기획서 3장, 5.7)
 const RUIN_RP_CHANCE: float = 0.3 ## 연구포인트 +1을 줄 확률 (나머지 60%는 골드)
 const FOG_COLOR: Color = Color(0.2, 0.22, 0.28) ## 밝히지 않은 칸
-const MINIMAP_SIZE: float = 200.0 ## 미니맵 한 변(논리 픽셀)
+const MINIMAP_SIZE: float = 150.0 ## 미니맵 한 변(논리 픽셀)
 const GROUP_DOUBLE_TAP: float = 0.4 ## 숫자키를 이 시간(초) 안에 두 번 누르면 카메라가 부대로 간다
 ## 실시간 진행 (기획서 2장). 모두 게임 시간(초)이라 배속을 따른다
 const PRODUCTION_TICK: float = 10.0 ## 이 간격마다 골드·식량·연구수치를 받는다

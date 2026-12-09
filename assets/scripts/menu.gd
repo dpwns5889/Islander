@@ -9,10 +9,10 @@ var _box: VBoxContainer
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_box = VBoxContainer.new()
-	_box.add_theme_constant_override("separation", 14)
+	_box.add_theme_constant_override("separation", 10)
 	var title: Label = Label.new()
 	title.text = "BiomeDefender"
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 24) # 도트 글꼴 한 칸(12)의 배수
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(title)
 	var best: Label = Label.new()
@@ -31,7 +31,7 @@ func _ready() -> void:
 func _button(text: String, cb: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(220, 44)
+	b.custom_minimum_size = Vector2(170, 32)
 	b.pressed.connect(cb)
 	_box.add_child(b)
 	return b

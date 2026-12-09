@@ -17,18 +17,18 @@ var _enemy_key: String = "" ## enemy_row를 다시 만들지 판단하는 구성
 var log_box: VBoxContainer ## 오른쪽 알림 로그 (기획서 7.2)
 var build_tip: PanelContainer ## 건물 버튼 위에 뜨는 설명 칸
 var build_tip_label: Label
-const HUD_FONT: int = 13 ## HUD 글자 크기(논리 픽셀) (기획서 7.2)
-const HUD_FONT_BIG: int = 15 ## 자원·웨이브 숫자
-const HUD_FONT_SMALL: int = 11 ## 보조 설명
-const HUD_MARGIN: int = 8
-const HUD_ICON: float = 20.0 ## 자원·적 아이콘 크기
-const BUILD_ICON: float = 26.0
-const CATEGORY_SIZE: float = 36.0 ## 카테고리 아이콘 버튼 한 변
-const BUILD_BUTTON: float = 48.0 ## 건물 버튼 한 변
-const SIDE_LIFT: float = 110.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
-const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]
+const HUD_FONT: int = 12 ## HUD 글자 크기(논리 픽셀). 도트 글꼴의 한 칸(12)이라 2배 화면에서 또렷하다 (기획서 7.2)
+const HUD_FONT_BIG: int = 12 ## 자원·웨이브 숫자
+const HUD_FONT_SMALL: int = 12 ## 보조 설명
+const HUD_MARGIN: int = 6
+const HUD_ICON: float = 16.0 ## 자원·적 아이콘 크기
+const BUILD_ICON: float = 20.0
+const CATEGORY_SIZE: float = 28.0 ## 카테고리 아이콘 버튼 한 변
+const BUILD_BUTTON: float = 38.0 ## 건물 버튼 한 변
+const SIDE_LIFT: float = 84.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
+const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B] ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
 const JOB_STAT: Dictionary = {"build": "건설", "upgrade": "레벨업", "evolve": "진화"} ## 공사 취소 환불을 뺄 통계 지출 항목 (기획서 7.6)
-const TECH_LINE_COLORS: Array[Color] = [Color(0.45, 0.45, 0.5), Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 0.5)] ## 연구 선: 못 함·할 수 있음·마침 (기획서 5.4) ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
+const TECH_LINE_COLORS: Array[Color] = [Color(0.45, 0.45, 0.5), Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 0.5)] ## 연구 선: 못 함·할 수 있음·마침 (기획서 5.4)
 const LOG_MAX: int = 3 ## 알림 로그에 남기는 개수
 const LOG_LIFE: int = 6000 ## 알림이 사라지기까지(밀리초, 실제 시간)
 const ENEMY_ICONS: Dictionary = {Balance.U_PIRATE: "pirate", Balance.U_CROSSBOW: "crossbow", Balance.U_AXE: "axe", Balance.U_SHIELD: "shield", Balance.U_CAPTAIN: "captain"}
@@ -129,7 +129,7 @@ var _note: String = "": ## 알림. 넣으면 오른쪽 로그에 쌓인다 (기�
 var _hud_timer: float = 0.0
 var _gmats: Dictionary = {}
 const UNIT_PICK: float = 14.0 ## 유닛을 클릭으로 고를 때 화면에서 이 거리(논리 픽셀) 안이면 맞힌 것으로 친다
-const RELIC_ROW: float = 44.0 ## 유물 줄 높이(칸 40 + 여백) (기획서 5.7)
+const RELIC_ROW: float = 34.0 ## 유물 줄 높이(칸 30 + 여백) (기획서 5.7)
 var sim_seed: int = -1 ## 점검용: 0 이상이면 맵·적 구성 시드를 이 값으로 고정한다 (tests/balance_sim.gd, 기획서 9.2)
 var map_seed: int = 0 ## 맵을 만든 시드 (저장하면 이 값으로 맵을 다시 만든다) (기획서 7.4)
 var saved_time: float = 0.0 ## 마지막으로 저장한(또는 불러온) 때의 게임 시간
@@ -245,7 +245,7 @@ func _build_ui() -> void:
 	status = Label.new() # 조작 안내 (알림은 오른쪽 로그로)
 	status.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size = Vector2(230, 0)
+	status.custom_minimum_size = Vector2(180, 0)
 	top.add_child(status)
 	top_panel = PanelContainer.new()
 	top_panel.add_child(top)
@@ -260,12 +260,12 @@ func _build_ui() -> void:
 	next_wave_label.add_theme_font_size_override("font_size", HUD_FONT_BIG)
 	wbox.add_child(next_wave_label)
 	enemy_row = HBoxContainer.new()
-	enemy_row.add_theme_constant_override("separation", 10)
+	enemy_row.add_theme_constant_override("separation", 8)
 	wbox.add_child(enemy_row)
 	wave_info = Label.new()
 	wave_info.add_theme_font_size_override("font_size", HUD_FONT_SMALL)
 	wave_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wave_info.custom_minimum_size = Vector2(280, 0)
+	wave_info.custom_minimum_size = Vector2(220, 0)
 	wave_info.visible = false # 세부 내용은 패널 툴팁으로만 (기획서 7.2)
 	wbox.add_child(wave_info)
 	wave_panel = PanelContainer.new()
@@ -285,7 +285,7 @@ func _build_ui() -> void:
 	research_toggle = Button.new()
 	var rsb: StyleBoxFlat = StyleBoxFlat.new()
 	rsb.bg_color = Color(0.3, 0.45, 0.95)
-	rsb.set_content_margin_all(6)
+	rsb.set_content_margin_all(4)
 	research_toggle.add_theme_stylebox_override("normal", rsb)
 	var rsb_hover: StyleBoxFlat = rsb.duplicate()
 	rsb_hover.bg_color = Color(0.4, 0.55, 1.0)
@@ -373,11 +373,11 @@ func _build_ui() -> void:
 	build_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tsb_tip: StyleBoxFlat = StyleBoxFlat.new() # 뒤의 도시 목록이 비치지 않게 불투명
 	tsb_tip.bg_color = Color(0.4, 0.4, 0.43)
-	tsb_tip.set_content_margin_all(6)
+	tsb_tip.set_content_margin_all(4)
 	build_tip.add_theme_stylebox_override("panel", tsb_tip)
 	build_tip_label = Label.new()
 	build_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	build_tip_label.custom_minimum_size = Vector2(170, 0)
+	build_tip_label.custom_minimum_size = Vector2(130, 0)
 	build_tip.add_child(build_tip_label)
 	build_tip.visible = false
 	layer.add_child(build_tip)
@@ -510,7 +510,7 @@ func _build_ui() -> void:
 	detail.add_child(tech_do_button)
 	var body: HBoxContainer = HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 20)
+	body.add_theme_constant_override("separation", 16)
 	body.add_child(tech_view)
 	body.add_child(detail)
 	rbox.add_child(body)
@@ -701,7 +701,7 @@ func spawn_npc(post: Vector2i) -> void:
 		ch.queue_free()
 	trade_buttons.clear()
 	var tb: Button = Button.new() # 유물 구매 하나뿐 (기획서 5.6)
-	tb.custom_minimum_size.x = 360
+	tb.custom_minimum_size.x = 280
 	tb.pressed.connect(do_trade.bind("relic"))
 	trade_buttons["relic"] = tb
 	trade_list.add_child(tb)
@@ -788,7 +788,7 @@ func _refresh_relics() -> void:
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cr.add_child(l)
 			icon = cr
-		icon.custom_minimum_size = Vector2(40, 40)
+		icon.custom_minimum_size = Vector2(30, 30)
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
 		icon.tooltip_text = "%s
 [%s] %s" % [r["name"], Balance.RELIC_GRADE_NAMES[r["grade"]], r["desc"]]
@@ -973,7 +973,7 @@ func _reopen_menu(note: String) -> void:
 ## 제목과 버튼 [글자, 동작, 켜짐] 목록으로 가운데 창을 만든다
 func _menu_panel(title: String, buttons: Array) -> PanelContainer:
 	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	var l: Label = Label.new()
 	l.text = title
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -981,7 +981,7 @@ func _menu_panel(title: String, buttons: Array) -> PanelContainer:
 	for bd: Array in buttons:
 		var b: Button = Button.new()
 		b.text = bd[0]
-		b.custom_minimum_size = Vector2(240, 40)
+		b.custom_minimum_size = Vector2(180, 30)
 		b.disabled = not bool(bd[2])
 		b.pressed.connect(bd[1])
 		box.add_child(b)

@@ -26,12 +26,14 @@ SaveManager="*res://assets/scripts/save_manager.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/window_width_override=1920
+window/size/window_height_override=1080
 window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/stretch/scale=1.6666667
+window/stretch/scale_mode="integer"
 
 [importer_defaults]
 
@@ -48,6 +50,7 @@ texture={
 [gui]
 
 theme/custom_font="res://assets/fonts/MulmaruMono.woff2"
+theme/default_font_size=12
 
 [rendering]
 
