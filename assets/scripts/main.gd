@@ -968,7 +968,7 @@ func _speed() -> float:
 
 ## 웨이브 부르기: 다음 웨이브를 바로 부르고 남은 시간만큼 골드를 받는다 (기획서 2장)
 func call_wave() -> bool:
-	if over:
+	if over or _waves_held():
 		return false
 	var bonus: int = floori(wave_timer * Balance.CALL_WAVE_GOLD)
 	GameState.add(bonus, 0)
@@ -976,6 +976,11 @@ func call_wave() -> bool:
 	_note = "웨이브를 앞당겨 불렀습니다: 골드 +%d" % bonus
 	_refresh_hud()
 	return true
+
+
+## 30웨이브가 온 뒤 승리할 때까지는 다음 웨이브를 부르지 않는다 (기획서 6장)
+func _waves_held() -> bool:
+	return GameState.wave > Balance.WIN_WAVE and not victory_shown
 
 
 ## 다음 웨이브가 온다. 앞 웨이브의 적이 남아 있어도 된다 (기획서 2장, 6장)
@@ -1011,9 +1016,10 @@ func advance(dt: float) -> void:
 	while prod_timer <= 0.0:
 		prod_timer += Balance.PRODUCTION_TICK
 		_production()
-	wave_timer -= dt
-	if wave_timer <= 0.0:
-		_launch_wave()
+	if not _waves_held():
+		wave_timer -= dt
+		if wave_timer <= 0.0:
+			_launch_wave()
 	_npc_tick()
 	_repair_tick(dt)
 	for done: Array in field.tick_jobs(dt):

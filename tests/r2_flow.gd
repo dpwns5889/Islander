@@ -149,6 +149,8 @@ func _initialize() -> void:
 	gs.wave = Balance.WIN_WAVE
 	main.call_wave()
 	fails += _check(main.last_wave_time >= 0.0 and not main.victory_shown, "30웨이브가 왔다")
+	main.advance(Balance.WAVE_INTERVAL + 1.0)
+	fails += _check(gs.wave == Balance.WIN_WAVE + 1 and not main.call_wave(), "30웨이브 뒤 승리 전에는 다음 웨이브가 오지 않고 부를 수도 없다")
 	b.clear_enemies()
 	main.advance(0.1)
 	fails += _check(main.victory_shown, "30웨이브 뒤 적이 모두 사라지면 승리")
