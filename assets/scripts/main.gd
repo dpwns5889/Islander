@@ -25,12 +25,12 @@ var research_buttons: Dictionary = {} ## 연구 id → 버튼
 var selected_tech: String = "" ## 연구 창에서 고른 연구 (오른쪽 상세 창에 표시) (기획서 5.4)
 var tech_detail: RichTextLabel
 var tech_do_button: Button
-const TECH_BIG: Vector2 = Vector2(100, 36) ## 핵심 노드 버튼 크기 (기획서 5.4)
-const TECH_SMALL: Vector2 = Vector2(76, 26) ## 작은 노드(◦) 버튼 크기
-const TECH_START: Vector2 = Vector2(150, 140) ## 정착에서 깊이 1 노드까지: 가로 가지는 x, 세로 가지는 y
-const TECH_STEP: Vector2 = Vector2(125, 64) ## 깊이가 1 늘 때마다 바깥으로
-const TECH_SLOT: Vector2 = Vector2(120, 46) ## 나란한 노드 사이: 세로 가지는 x, 가로 가지는 y
-const TECH_ZOOM: Vector2 = Vector2(0.4, 1.5) ## 연구 화면 확대 범위
+const TECH_BIG: Vector2 = Vector2(32, 32) ## 핵심 노드 아이콘(마름모) 표시 크기, 그림은 128 (기획서 5.4)
+const TECH_SMALL: Vector2 = Vector2(16, 16) ## 작은 노드(◦) 아이콘(네모) 표시 크기, 그림은 64
+const TECH_START: Vector2 = Vector2(56, 56) ## 정착에서 깊이 1 노드까지: 가로 가지는 x, 세로 가지는 y
+const TECH_STEP: Vector2 = Vector2(48, 44) ## 깊이가 1 늘 때마다 바깥으로
+const TECH_SLOT: Vector2 = Vector2(38, 36) ## 나란한 노드 사이: 세로 가지는 x, 가로 가지는 y
+const TECH_ZOOM: Vector2 = Vector2(0.6, 3.0) ## 연구 화면 확대 범위
 var tech_xy: Dictionary = {} ## 연구 id → 트리 안 가운데 좌표 (정착이 원점)
 var tech_view: Control ## 연구 트리를 끌고 확대하는 창
 var _tech_drag: bool = false
@@ -369,13 +369,22 @@ func _build_ui() -> void:
 	_layout_techs()
 	var tree: Control = Control.new()
 	tree.mouse_filter = Control.MOUSE_FILTER_IGNORE # 끌기·휠은 tech_view가 받는다
+	tree.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # 큰 벡터풍 아이콘을 줄여 보여 준다
 	for tid in Balance.TECHS:
-		var tb: Button = Button.new()
+		var tb: TextureButton = TextureButton.new() # 글자 없이 아이콘, 이름은 툴팁 (기획서 5.4)
+		var img: Image = (load("res://assets/ui/tech_icons/%s.png" % tid) as Texture2D).get_image()
 		tb.size = TECH_SMALL if Balance.TECHS[tid].has("bonus") else TECH_BIG
+		var mask_img: Image = img.duplicate()
+		mask_img.resize(int(tb.size.x), int(tb.size.y))
+		var mask: BitMap = BitMap.new()
+		mask.create_from_image_alpha(mask_img)
+		tb.texture_click_mask = mask # 마름모 바깥 모서리는 누르지 않는다
+		img.generate_mipmaps()
+		tb.texture_normal = ImageTexture.create_from_image(img)
+		tb.ignore_texture_size = true
+		tb.stretch_mode = TextureButton.STRETCH_SCALE
 		tb.position = tech_xy[tid] - tb.size / 2.0
-		tb.clip_text = true
-		if Balance.TECHS[tid].has("bonus"):
-			tb.add_theme_font_size_override("font_size", 13)
+		tb.tooltip_text = Balance.TECHS[tid]["name"]
 		tb.pressed.connect(select_tech.bind(tid))
 		research_buttons[tid] = tb
 		tree.add_child(tb)
@@ -1588,6 +1597,19 @@ func _draw_tech_lines() -> void:
 			for pre: String in Balance.tech_prereqs(id):
 				if GameState.has_tech(pre) == lit:
 					tech_lines.draw_line(tech_xy[pre], tech_xy[id], Color(0.5, 0.9, 0.5) if lit else Color(0.45, 0.45, 0.5), 2.0)
+	# 아이콘 뒤 테두리: 마친 연구 초록, 고른 연구 노랑 (기획서 5.4)
+	for id: String in Balance.TECHS:
+		var done: bool = GameState.has_tech(id)
+		if not done and id != selected_tech:
+			continue
+		var c: Vector2 = tech_xy[id]
+		var r: float = (TECH_SMALL.x if Balance.TECHS[id].has("bonus") else TECH_BIG.x) / 2.0 + 3.0
+		var pts: PackedVector2Array
+		if Balance.TECHS[id].has("bonus"):
+			pts = [c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r), c + Vector2(-r, -r)]
+		else:
+			pts = [c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]
+		tech_lines.draw_polyline(pts, Color(1.0, 0.9, 0.3) if id == selected_tech else Color(0.4, 1.0, 0.4), 2.0)
 
 
 ## 가지마다 바깥으로 자라는 나무 모양 자리: 잎 노드를 나란히 한 칸씩, 부모는 자식들의 가운데 (기획서 5.4)
@@ -1631,7 +1653,7 @@ func _fit_tech_view() -> void:
 	var ext: Vector2 = Vector2.ONE
 	for id: String in tech_xy:
 		ext = ext.max(tech_xy[id].abs() + TECH_BIG / 2.0)
-	var z: float = clampf(minf(tech_view.size.x / (2.0 * ext.x), tech_view.size.y / (2.0 * ext.y)), TECH_ZOOM.x, 1.0)
+	var z: float = clampf(minf(tech_view.size.x / (2.0 * ext.x), tech_view.size.y / (2.0 * ext.y)), TECH_ZOOM.x, TECH_ZOOM.y)
 	tech_lines.scale = Vector2(z, z)
 	tech_lines.position = tech_view.size / 2.0
 
@@ -1656,10 +1678,8 @@ func _tech_view_input(e: InputEvent) -> void:
 func _refresh_research() -> void:
 	tech_lines.queue_redraw()
 	for id in research_buttons:
-		var b: Button = research_buttons[id]
-		var done: bool = GameState.has_tech(id)
-		b.text = "%s%s" % ["✓ " if done else "", Balance.TECHS[id]["name"]] # 비용(모두 1점)과 효과는 상세 창에서만 (기획서 5.4)
-		b.modulate = Color(0.55, 1.0, 0.55) if done else (Color(1.0, 0.9, 0.4) if id == selected_tech else (Color.WHITE if GameState.can_research(id) else Color(0.7, 0.7, 0.7)))
+		var b: TextureButton = research_buttons[id]
+		b.modulate = Color.WHITE if GameState.has_tech(id) or GameState.can_research(id) else Color(0.45, 0.45, 0.5) # 마침·고름은 테두리로 (기획서 5.4)
 	if selected_tech == "":
 		tech_detail.text = "왼쪽에서 연구를 고르세요."
 		tech_do_button.visible = false

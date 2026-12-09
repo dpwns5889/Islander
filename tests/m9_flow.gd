@@ -58,7 +58,7 @@ func _initialize() -> void:
 	main._unhandled_input(wheel)
 	fails += _check(main._zoom == zoom_before, "연구 패널이 열려 있으면 휠로 줌이 바뀌지 않는다")
 	main.select_tech("tools")
-	fails += _check(main.selected_tech == "tools" and Balance.TECHS["tools"]["desc"] in main.tech_detail.text and Balance.TECHS["tools"]["desc"] not in main.research_buttons["tools"].text, "연구를 고르면 상세 창에 효과, 트리 버튼에는 효과 없음")
+	fails += _check(main.selected_tech == "tools" and Balance.TECHS["tools"]["desc"] in main.tech_detail.text and main.research_buttons["tools"] is TextureButton and main.research_buttons["tools"].tooltip_text == Balance.TECHS["tools"]["name"], "연구를 고르면 상세 창에 효과, 트리는 아이콘 버튼에 이름 툴팁")
 	main._toggle_research()
 	fails += _check(not main.research_panel.visible and not main.research_shade.visible, "연구 패널이 닫힌다(막도 사라진다)")
 	fails += _check(main._speed() > 0.0, "연구 패널을 닫으면 시간이 다시 흐른다")
