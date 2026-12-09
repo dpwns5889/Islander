@@ -221,6 +221,7 @@ const START_ISLAND_PLAINS: int = 30 ## 첫 도시는 평원이 이만큼 이상�
 const FOREST_SPEED: float = 0.7 ## 숲 위 이동속도 배율 (아군·적 모두) (기획서 3장)
 const SEA_CROSS_SPEED: float = 0.4 ## 바닷길이 막혔을 때 해적이 바다 칸을 걸어 건너는 속도 배율 (기획서 6장)
 const RIVER_SPEED: float = 0.4 ## 강 위 이동속도 배율 (아군·적 모두) (기획서 3장)
+const RIVER_ROAD_COST_MULT: int = 2 ## 강 위 길(다리) 건설비 배율 (기획서 5.1)
 const ROAD_SPEED: Dictionary = {ROAD: 1.2, STONE_ROAD: 1.4} ## 길 위 이동속도 배율: 지형 배율 대신 쓴다 (아군·적 모두) (기획서 5.1)
 const SAND_HP_RATE: float = 0.5 ## 모래 위 건물·도시의 최대 체력 배율 (기획서 3장)
 const RIVER_FARM_BONUS: float = 0.2 ## 강과 4방향으로 닿은 밭·농장 식량 보너스 (농기구·풍차와 더한다) (기획서 3장)

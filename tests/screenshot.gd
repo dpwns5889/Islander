@@ -74,6 +74,19 @@ func _initialize() -> void:
 				n += 1
 			elif f.can_build(Balance.HOUSE, c) and not f.buildings.values().has(Balance.HOUSE):
 				f.build(Balance.HOUSE, c)
+		var rv: Array = f.river_h.keys()
+		if OS.get_cmdline_user_args().has("bridge") and not rv.is_empty(): # 가장 가까운 강에 다리와 이어진 길, 카메라를 그쪽으로 (기획서 5.1)
+			rv.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_to(f.hq) < b.distance_to(f.hq))
+			var bc: Vector2i = rv[0]
+			f.build(Balance.ROAD, bc)
+			var across: Vector2i = Vector2i(0, 1) if f.river_h[bc] else Vector2i(1, 0)
+			for k in [1, 2, -1, -2]:
+				var rc: Vector2i = bc + across * k
+				if f.cells.has(rc) and not f.buildings.has(rc) and not f.hqs.has(rc) and f.is_walkable(rc):
+					f.build(Balance.ROAD, rc)
+			f.reveal(bc, 5.0)
+			main._pan = f.cell_to_world(bc) - f.center_world()
+			main._update_camera()
 		main.toggle_pause()
 		for _z in 3:
 			main._wheel_zoom(Balance.ZOOM_STEP)

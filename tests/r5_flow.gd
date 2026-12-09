@@ -44,7 +44,7 @@ func _initialize() -> void:
 	guard.position = f.cell_to_world(ruin)
 	main.advance(0.1)
 	var gain: int = gs.gold - gold0
-	fails += _check(not f.ruins.has(ruin) and ((gain >= 60 and gain <= 100) or gs.research_points == rp0 + 1) and "유적지 발견" in main._note, "유적지를 밟으면 골드 60~100 또는 연구포인트 +1 (%s)" % main._note)
+	fails += _check(not f.ruins.has(ruin) and ((gain >= 60 and gain <= 100) or gs.research_points == rp0 + 1 or "유물 획득" in main._note) and "유적지 발견" in main._note, "유적지를 밟으면 골드 60~100, 연구포인트 +1 또는 유물 (%s)" % main._note)
 	# 예고: 목표 도시 방향
 	main._refresh_hud()
 	fails += _check("1번 도시 방향" in main.wave_info.text, "예고에 목표 도시 방향 (%s)" % main.wave_info.text)

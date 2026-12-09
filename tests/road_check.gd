@@ -75,6 +75,21 @@ func _initialize() -> void:
 	var hit: bool = ring.any(func(c: Vector2i) -> bool: return not f2.buildings.has(c) or f2.hp[c] < f2.max_hp(c))
 	fails += _check(hit and always_free, "갇힌 방어탑을 노린 해적은 막는 집부터 부수고, 건물 칸에 들어가지 않는다")
 	b2.free()
+	# 모양: 옆 길 쪽으로 띠를 잇고, 없애면 이웃도 다시 그린다. 강에는 길만, 난간 달린 다리 (기획서 5.1)
+	var f3: Field = _island(false)
+	var arms: Callable = func(c: Vector2i) -> int: return (f3._nodes[c][0] as Node).get_child_count()
+	f3.build(Balance.ROAD, Vector2i(9, 5))
+	f3.build(Balance.ROAD, Vector2i(10, 5))
+	f3.build(Balance.ROAD, Vector2i(9, 6))
+	fails += _check(arms.call(Vector2i(9, 5)) == 2 and arms.call(Vector2i(10, 5)) == 1, "길은 옆 길 쪽으로 띠를 잇는다")
+	f3._forget(Vector2i(10, 5))
+	fails += _check(arms.call(Vector2i(9, 5)) == 1, "옆 길이 없어지면 띠도 없어진다")
+	var river: Vector2i = Vector2i(11, 5)
+	f3.cells[river] = Piece.RIVER
+	f3.river_h[river] = true
+	fails += _check(f3.can_build(Balance.ROAD, river) and not f3.can_build(Balance.HOUSE, river), "강에는 길만 놓는다")
+	f3.build(Balance.ROAD, river)
+	fails += _check(arms.call(river) == 2 and (f3._nodes[river][0] as MeshInstance3D).mesh.size.z == 1.0, "강 위 길은 물을 가로지르는 난간 달린 다리")
 	print("길과 통과 점검 실패 %d건" % fails)
 	quit(fails)
 

@@ -7,6 +7,7 @@ const H: int = Balance.MAP_SIZE
 const SEA: int = 0
 const BLOCK_H: float = 0.08 ## 땅 두께. 입체감 없이 평평한 땅 (기획서 3장)
 const DIRS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+const ROAD_W: float = 0.4 ## 길 띠 폭(칸) (기획서 5.1 "길과 통과")
 
 var bounds: Rect2i = Rect2i(0, 0, W, H) ## 맵 전체
 var cells: Dictionary = {} ## 땅 칸 → 지형. 없는 칸은 바다
@@ -706,7 +707,7 @@ func can_build(id: int, c: Vector2i) -> bool:
 		return not data.get("open_sea", false) or is_open_sea(c)
 	if not cells.has(c) or hqs.has(c) or buildings.has(c) or ruins.has(c): # 유적지 칸에는 짓지 못한다 (기획서 3장)
 		return false
-	if cells[c] == Piece.RIVER: # 강에는 짓지 못한다 (기획서 3장)
+	if cells[c] == Piece.RIVER and not Balance.is_road(id): # 강에는 길(다리)만 놓는다 (기획서 3장, 5.1)
 		return false
 	if cells[c] == Piece.SAND and not data["sand"]: # 모래에는 밭을 짓지 못한다
 		return false
@@ -873,9 +874,8 @@ func build(id: int, c: Vector2i, level: int = 1) -> void:
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = Vector3(0.72, 0.62, 0.72) if Balance.is_evolved(id) else Vector3(0.6, 0.5, 0.6) # 진화 건물은 더 크게 (기획서 5.2.1)
 		var h: float = 0.25
-		if Balance.is_road(id): # 길은 칸을 거의 덮는 얇은 판
-			bm.size = Vector3(0.9, 0.04, 0.9)
-			h = 0.02
+		if Balance.is_road(id): # 길은 얇은 띠, 강 위는 조금 높은 다리 (모양은 _shape_road)
+			h = 0.06 if is_river(c) else 0.02
 		mi.mesh = bm
 		mi.material_override = Toon.material(Color.WHITE)
 		mi.position = cell_to_world(c) + Vector3(0, base_y + h, 0)
@@ -892,6 +892,59 @@ func build(id: int, c: Vector2i, level: int = 1) -> void:
 	if not variants.has(c):
 		label.position = cell_to_world(c) + Vector3(0, base_y + 0.52, 0)
 	_tint(c)
+	if Balance.is_road(id):
+		_shape_roads_around(c)
+
+
+func is_river(c: Vector2i) -> bool:
+	return cells.get(c, -1) == Piece.RIVER
+
+
+func _is_road_cell(c: Vector2i) -> bool:
+	return buildings.has(c) and Balance.is_road(buildings[c])
+
+
+## c와 4방향 이웃 길의 모양을 다시 만든다 (기획서 5.1 "길과 통과")
+func _shape_roads_around(c: Vector2i) -> void:
+	for n: Vector2i in [c, c + DIRS[0], c + DIRS[1], c + DIRS[2], c + DIRS[3]]:
+		if _is_road_cell(n) and _nodes.has(n):
+			_shape_road(n)
+
+
+## 길 모양: 가운데 네모 + 옆 길 쪽 띠. 강 위는 물을 가로지르는 난간 달린 다리 (기획서 5.1)
+func _shape_road(c: Vector2i) -> void:
+	var mi: MeshInstance3D = _nodes[c][0]
+	for n: Node in mi.get_children():
+		mi.remove_child(n)
+		n.queue_free()
+	var parts: Array = [] # [크기, 위치]
+	if is_river(c):
+		var along: Vector3 = Vector3(0, 0, 1) if river_h[c] else Vector3(1, 0, 0) # 물이 가로로 흐르면 다리는 세로
+		var side: Vector3 = Vector3(along.z, 0, along.x)
+		parts.append([along + side * ROAD_W + Vector3(0, 0.04, 0), Vector3.ZERO])
+		for sgn: float in [-1.0, 1.0]: # 난간
+			parts.append([along + side * 0.05 + Vector3(0, 0.1, 0), side * sgn * ROAD_W / 2.0 + Vector3(0, 0.05, 0)])
+	else:
+		parts.append([Vector3(ROAD_W, 0.04, ROAD_W), Vector3.ZERO])
+		var arm: float = (1.0 - ROAD_W) / 2.0
+		for d: Vector2i in DIRS:
+			if _is_road_cell(c + d):
+				var dv: Vector3 = Vector3(d.x, 0, d.y)
+				var perp: Vector3 = Vector3(absf(dv.z), 0, absf(dv.x))
+				parts.append([dv.abs() * arm + perp * ROAD_W + Vector3(0, 0.04, 0), dv * (ROAD_W + arm) / 2.0])
+	mi.mesh = _box(parts[0][0])
+	for p: Array in parts.slice(1):
+		var child: MeshInstance3D = MeshInstance3D.new()
+		child.mesh = _box(p[0])
+		child.position = p[1]
+		child.material_override = mi.material_override # 같은 재질이라 피해 색도 같이 바뀐다
+		mi.add_child(child)
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = size
+	return bm
 
 
 ## 건물이 놓이는 바닥 높이: 땅 또는 바다
@@ -1406,6 +1459,7 @@ func take_ruin(c: Vector2i) -> bool:
 
 ## 건물을 지운다(노드·체력·레벨). 부서질 때와 건설 취소 때
 func _forget(c: Vector2i) -> void:
+	var was_road: bool = _is_road_cell(c)
 	for n: Node in _nodes[c]:
 		n.queue_free()
 	_nodes.erase(c)
@@ -1413,6 +1467,8 @@ func _forget(c: Vector2i) -> void:
 	variants.erase(c)
 	hp.erase(c)
 	levels.erase(c)
+	if was_road:
+		_shape_roads_around(c)
 
 
 ## ---- 공사 (기획서 5.1.1) ----

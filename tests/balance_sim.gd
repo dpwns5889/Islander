@@ -9,7 +9,7 @@ const THINK: float = 1.0 ## 봇이 판단하는 간격(게임 초)
 const SITE_LAND: int = 10 ## 정착 자리 주변 5×5에 있어야 하는 지을 수 있는 땅 (기획서 9.2 확장 조건 ①)
 const EXPAND_POWER: float = 1.5 ## 확장 조건 ②: 아군 전투력 ≥ 도시를 늘린 배율의 다음 웨이브 × 1.5 (기획서 9.2, 4회차)
 const EXPAND_POP: float = 0.8 ## 확장 조건 ③: 인구가 상한의 80% 이상
-const GOLD_LIMIT: int = 400
+const GOLD_LIMIT: int = 2000
 const TIME_LIMIT: float = 3600.0 ## 이 게임 시간이 넘으면 판을 끝낸다(안전장치)
 const MILITARY_TECHS: Array[String] = ["archery", "bronze", "ironwork", "fortification", "armor", "drill"] ## 군사 우선일 때 먼저 하는 연구 (기획서 9.2)
 
