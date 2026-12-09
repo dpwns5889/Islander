@@ -27,6 +27,7 @@ const CATEGORY_SIZE: float = 36.0 ## 카테고리 아이콘 버튼 한 변
 const BUILD_BUTTON: float = 48.0 ## 건물 버튼 한 변
 const SIDE_LIFT: float = 110.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
 const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]
+const JOB_STAT: Dictionary = {"build": "건설", "upgrade": "레벨업", "evolve": "진화"} ## 공사 취소 환불을 뺄 통계 지출 항목 (기획서 7.6)
 const TECH_LINE_COLORS: Array[Color] = [Color(0.45, 0.45, 0.5), Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 0.5)] ## 연구 선: 못 함·할 수 있음·마침 (기획서 5.4) ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
 const LOG_MAX: int = 3 ## 알림 로그에 남기는 개수
 const LOG_LIFE: int = 6000 ## 알림이 사라지기까지(밀리초, 실제 시간)
@@ -138,6 +139,7 @@ var _paused_before: bool = false ## 메뉴를 열기 전의 일시정지 상태
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED # 게임 중에는 마우스가 창 밖으로 나가지 않는다 (기획서 7.2)
+	get_tree().auto_accept_quit = false # 창 닫기는 _notification에서 묻는다 (기획서 7.4)
 	rng.randomize()
 	if sim_seed >= 0: # 밸런스 시뮬레이션: 같은 시드면 같은 맵·적 구성 (기획서 9.2)
 		rng.seed = sim_seed
@@ -740,7 +742,7 @@ func _trade_ok(id: String) -> bool:
 func do_trade(id: String) -> bool:
 	if not _trade_ok(id) or not trade_buttons.has(id):
 		return false
-	GameState.spend(Balance.RELIC_PRICE)
+	GameState.spend(Balance.RELIC_PRICE, 0, "유물")
 	trade_sold[id] = true
 	gain_relic(GameState.random_new_relic(rng))
 	_refresh_hud()
@@ -909,8 +911,21 @@ func _on_load_pressed() -> void:
 	_confirm("지금 진행 중인 판은 저장하지 않으면 사라집니다. 불러올까요?", [["불러오기", load_run], ["취소", _reopen_menu.bind("")]])
 
 
-## 메인 메뉴로·종료: 저장하지 않은 진행이 있으면 묻는다
+## 메인 메뉴로·종료: 판이 진행 중이면 통계를 기록할지 묻고, 저장하지 않은 진행이 있으면 저장할지 묻는다 (기획서 7.4, 7.6)
 func _leave(go: Callable) -> void:
+	if battle == null or over:
+		_leave_save(go)
+		return
+	_confirm("이 판의 플레이 통계를 기록할까요?", [
+		["기록", func() -> void:
+			write_stats("중단")
+			_leave_save(go)],
+		["기록 안 함", _leave_save.bind(go)],
+		["취소", _reopen_menu.bind("")],
+	])
+
+
+func _leave_save(go: Callable) -> void:
 	if not has_unsaved():
 		go.call()
 		return
@@ -1003,7 +1018,7 @@ func try_build(c: Vector2i) -> bool:
 	if not _build_ok(c):
 		return false
 	var cost: int = _cost_at(c)
-	GameState.spend(cost)
+	GameState.spend(cost, 0, "건설")
 	field.build(build_id, c)
 	field.start_job(c, "build", cost) # 10초 공사 뒤에 효과가 난다 (기획서 5.1.1)
 	set_build(0) # 건물을 하나 지으면 설치 모드가 끝난다
@@ -1079,7 +1094,7 @@ func repair_selected() -> bool:
 
 
 func _start_repair(c: Vector2i) -> bool:
-	if not can_repair(c) or not GameState.spend(field.repair_cost(c)):
+	if not can_repair(c) or not GameState.spend(field.repair_cost(c), 0, "수리"):
 		return false
 	repairing[c] = true
 	_refresh_hud()
@@ -1114,7 +1129,8 @@ func _repair_tick(dt: float) -> void:
 ## 건물 패널의 버튼: 공사 중이면 취소(전액 환불), 아니면 진화·레벨업 공사를 시작한다 (기획서 5.1.1, 5.2)
 func upgrade_selected() -> bool:
 	if field.jobs.has(selected_cell):
-		GameState.add(field.cancel_job(selected_cell), 0)
+		var why: String = JOB_STAT[field.jobs[selected_cell]["kind"]]
+		GameState.refund(field.cancel_job(selected_cell), 0, why)
 		_note = "공사를 취소했습니다 (전액 환불)"
 		_refresh_hud()
 		return true
@@ -1123,7 +1139,7 @@ func upgrade_selected() -> bool:
 	if selected_cell.x >= 0 and _can_evolve(selected_cell):
 		var to: int = Balance.evolve_to(field.buildings[selected_cell])
 		var ecost: int = GameState.upgrade_discounted(Balance.evolve_cost(to))
-		if not GameState.spend(ecost):
+		if not GameState.spend(ecost, 0, "진화"):
 			return false
 		field.start_job(selected_cell, "evolve", ecost, to)
 		_note = ""
@@ -1132,7 +1148,7 @@ func upgrade_selected() -> bool:
 	if selected_cell.x < 0 or not field.can_upgrade(selected_cell) or _upgrade_locked(selected_cell):
 		return false
 	var cost: int = GameState.upgrade_discounted(Balance.upgrade_cost(field.buildings[selected_cell], field.levels[selected_cell] + 1))
-	if not GameState.spend(cost):
+	if not GameState.spend(cost, 0, "레벨업"):
 		return false
 	field.start_job(selected_cell, "upgrade", cost)
 	_note = ""
@@ -1166,7 +1182,7 @@ func call_wave() -> bool:
 	if over or _waves_held():
 		return false
 	var bonus: int = floori(wave_timer * Balance.CALL_WAVE_GOLD)
-	GameState.add(bonus, 0)
+	GameState.add(bonus, 0, "웨이브 부르기")
 	_launch_wave()
 	_note = "웨이브를 앞당겨 불렀습니다: 골드 +%d" % bonus
 	_refresh_hud()
@@ -1180,6 +1196,7 @@ func _waves_held() -> bool:
 
 ## 다음 웨이브가 온다. 앞 웨이브의 적이 남아 있어도 된다 (기획서 2장, 6장)
 func _launch_wave() -> void:
+	_stats_row()
 	battle.launch_wave(GameState.wave)
 	if GameState.wave == Balance.WIN_WAVE:
 		last_wave_time = game_time
@@ -1190,7 +1207,7 @@ func _launch_wave() -> void:
 ## 10초마다: 골드·식량·연구수치를 받고 도시 레벨을 올린다 (기획서 2장, 5.3, 5.4)
 func _production() -> void:
 	var inc: Vector2i = field.income(GameState.researched)
-	GameState.add(inc.x, inc.y)
+	GameState.add(inc.x, inc.y, "생산")
 	var ups: Dictionary = field.settle_levels(GameState.researched)
 	var rp_gain: int = GameState.add_research_progress(field.research_income(GameState.researched))
 	var parts: Array[String] = []
@@ -1236,6 +1253,7 @@ func _check_victory() -> void:
 	battle.clear_enemies()
 	victory_shown = true
 	SaveManager.record(Balance.WIN_WAVE)
+	write_stats("승리")
 	_show_victory()
 
 
@@ -1308,6 +1326,7 @@ func found_with_settler() -> bool:
 	if field.found_block(c) != "":
 		return false
 	field.found_city(c)
+	RunStats.city_no(GameState.stats, c) # 도시 번호는 세운 순서 (기획서 7.6)
 	_explore() # 새 도시 영역을 바로 밝힌다 (기획서 3장)
 	battle.soldiers.erase(selected_settler)
 	selected_settler.queue_free()
@@ -1480,6 +1499,7 @@ func _on_battle_finished(victory: bool) -> void:
 		return
 	over = true
 	SaveManager.record(GameState.wave - 1) # 졌어도 온 웨이브는 기록한다
+	write_stats("패배")
 	_show_defeat()
 
 
@@ -1498,6 +1518,28 @@ func _show_victory() -> void:
 ## 메뉴로 나가거나 게임 화면이 사라지면 마우스 가두기를 푼다 (기획서 7.2)
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().auto_accept_quit = true
+
+
+## 창 닫기 버튼도 종료처럼 통계·저장을 묻는다 (기획서 7.4)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and not get_tree().auto_accept_quit:
+		open_pause_menu()
+		_leave(get_tree().quit)
+
+
+## 지금까지의 웨이브 구간을 통계에 한 줄 남긴다 (기획서 7.6)
+func _stats_row() -> void:
+	if battle != null:
+		RunStats.wave_row(GameState.stats, field, GameState.wave - 1, game_time, GameState.gold, battle.pop_used())
+
+
+## 판 통계를 user://stats에 쓴다. 쓴 경로, 못 쓰면 "" (기획서 7.6)
+func write_stats(result: String) -> String:
+	_stats_row()
+	var path: String = RunStats.write(RunStats.report(GameState.stats, field, result, GameState.wave - 1, game_time, GameState.run_seed))
+	_log("플레이 통계를 기록했습니다" if path != "" else "플레이 통계를 기록하지 못했습니다")
+	return path
 
 
 func _to_menu() -> void:
@@ -2167,7 +2209,7 @@ func _take_ruins() -> void:
 			_note = "유적지 발견: 연구포인트 +1"
 		else:
 			var g: int = rng.randi_range(Balance.RUIN_GOLD.x, Balance.RUIN_GOLD.y)
-			GameState.add(g, 0)
+			GameState.add(g, 0, "유적지")
 			_note = "유적지 발견: 골드 +%d" % g
 
 
@@ -2230,6 +2272,8 @@ func focus_minimap(at: Vector2) -> void:
 func _job_done(c: Vector2i, kind: String) -> void:
 	if kind != "build":
 		return
+	if field.buildings.has(c) and field.owner_of(c).x != -999: # 완공한 건물을 그 도시 통계에 (기획서 7.6)
+		RunStats.built(GameState.stats, field.owner_of(c), Balance.BUILDINGS[field.buildings[c]]["name"])
 	if field.buildings.get(c, 0) == Balance.TRADING_POST:
 		npc_next_time = game_time + Balance.TRADE_FIRST_DELAY
 	elif field.buildings.get(c, 0) == Balance.PORT and battle != null:
