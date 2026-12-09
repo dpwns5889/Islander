@@ -814,9 +814,10 @@ func found_start(c: Vector2i) -> bool:
 func try_build(c: Vector2i) -> bool:
 	if not _build_ok(c):
 		return false
-	GameState.spend(_cost_of(build_id))
+	var cost: int = _cost_at(c)
+	GameState.spend(cost)
 	field.build(build_id, c)
-	field.start_job(c, "build", _cost_of(build_id)) # 10초 공사 뒤에 효과가 난다 (기획서 5.1.1)
+	field.start_job(c, "build", cost) # 10초 공사 뒤에 효과가 난다 (기획서 5.1.1)
 	set_build(0) # 건물을 하나 지으면 설치 모드가 끝난다
 	return true
 
@@ -955,8 +956,13 @@ func _cost_of(id: int) -> int:
 	return roundi(Balance.BUILDINGS[id]["cost"] * (1.0 - Balance.GUILD_BUILD_DISCOUNT if GameState.has_tech("guilds") else 1.0))
 
 
+## c에 지금 고른 건물을 지을 때의 건설비. 강 위 길(다리)은 2배 (기획서 5.1)
+func _cost_at(c: Vector2i) -> int:
+	return _cost_of(build_id) * (Balance.RIVER_ROAD_COST_MULT if field.is_river(c) else 1)
+
+
 func _build_ok(c: Vector2i) -> bool:
-	if build_id == 0 or not _unlocked(build_id) or GameState.gold < _cost_of(build_id):
+	if build_id == 0 or not _unlocked(build_id) or GameState.gold < _cost_at(c):
 		return false
 	return field.can_build(build_id, c)
 
