@@ -1277,7 +1277,7 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 	var gold: float = 0.0
 	var food: float = 0.0
 	var house_mult: float = (1.2 if techs.has("math") else 1.0) + Balance.tech_bonus(techs, "house") # ◦ 집은 더한다 (기획서 5.4)
-	var farm_mult: float = 1.0 + (0.3 if techs.has("tools") else 0.0) + (0.5 if techs.has("windmill") else 0.0) + Balance.tech_bonus(techs, "farm")
+	var farm_mult: float = 1.0 + (0.1 if techs.has("irrigation") else 0.0) + (0.2 if techs.has("tools") else 0.0) + (0.5 if techs.has("windmill") else 0.0) + Balance.tech_bonus(techs, "farm")
 	var fish_mult: float = 1.0 + Balance.tech_bonus(techs, "fish")
 	for c in buildings:
 		if not _counts(c, owner): # 영역 밖 건물은 생산하지 않는다 (기획서 5.3)

@@ -78,7 +78,7 @@ func _initialize() -> void:
 	f.upgrade(bank)
 	f.upgrade(bank)
 	fails += _check(f.income().y == floori(12 * 1.2), "강 옆 밭 12 × 1.2 (식량 %d)" % f.income().y)
-	fails += _check(f.income({"tools": true, "windmill": true}).y == 24, "농기구·풍차와 더해 +100%% (식량 %d)" % f.income({"tools": true, "windmill": true}).y)
+	fails += _check(f.income({"irrigation": true, "tools": true, "windmill": true}).y == 24, "관개·농기구·풍차와 더해 +100%% (식량 %d)" % f.income({"irrigation": true, "tools": true, "windmill": true}).y)
 	print("점검 실패 %d건" % fails)
 	quit()
 

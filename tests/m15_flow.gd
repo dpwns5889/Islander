@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
 	gs.gold = 1000
-	gs.researched["math"] = true
+	gs.researched["measures"] = true
 	gs.researched["commerce"] = true
 	gs.researched["banking"] = true
 	# 1. 건설 메뉴: 카테고리를 누르면 목록이 열리고, 건물을 고르면 닫힌다

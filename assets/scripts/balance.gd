@@ -35,7 +35,7 @@ const BUILDINGS: Dictionary = {
 	HOUSE: {"name": "집", "cost": 20, "hp": 30, "sand": true, "sea": false, "evolves_to": MANSION, "model": "house", "color": Color(0.6, 0.4, 0.2)},
 	PORT: {"name": "항구", "cost": 50, "hp": 50, "sand": true, "sea": true, "color": Color(0.15, 0.25, 0.6)},
 	BARRACKS: {"name": "병영", "cost": 30, "hp": 60, "sand": true, "sea": false, "model": "barracks", "color": Color(0.45, 0.45, 0.5)},
-	MARKET: {"name": "시장", "cost": 50, "hp": 40, "tech": "math", "sand": true, "sea": false, "color": Color(0.85, 0.65, 0.1)},
+	MARKET: {"name": "시장", "cost": 50, "hp": 40, "tech": "measures", "sand": true, "sea": false, "color": Color(0.85, 0.65, 0.1)},
 	FARM: {"name": "밭", "cost": 25, "hp": 30, "sand": false, "sea": false, "evolves_to": FARMSTEAD, "model": "field", "color": Color(0.35, 0.55, 0.2)},
 	FISHERY: {"name": "낚시터", "cost": 25, "hp": 30, "sand": true, "sea": false, "tech": "fishing", "on_water": true, "evolves_to": FISH_VILLAGE, "model": "fishery", "color": Color(0.2, 0.65, 0.75)},
 	TRADING_POST: {"name": "교역소", "cost": 40, "hp": 40, "tech": "commerce", "sand": true, "sea": false, "on_water": true, "open_sea": true, "unique": true, "color": Color(0.7, 0.35, 0.75)},
@@ -301,8 +301,8 @@ const MARKET_HOUSE_BONUS_LV: Array[float] = [0.25, 0.4, 0.6] ## 시장과 4방�
 const LIBRARY_RESEARCH_LV: Array[int] = [3, 4, 5] ## 웨이브 정산 때 얻는 연구수치 (기획서 5.4)
 const LAB_RESEARCH_LV: Array[int] = [6, 7, 9] ## 대학 (기획서 5.2.1)
 const OBSERVATORY_RESEARCH_LV: Array[int] = [4, 6, 8] ## 천문학 보너스 +1이 이미 들어간 값 (기획서 5.4)
-const RESEARCH_FIRST: int = 10 ## 첫 연구포인트에 필요한 연구수치 (기획서 5.4)
-const RESEARCH_STEP: int = 1 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다
+const RESEARCH_FIRST: int = 15 ## 첫 연구포인트에 필요한 연구수치 (기획서 5.4)
+const RESEARCH_STEP: float = 0.15 ## 포인트를 얻을 때마다 다음 기준이 이만큼 늘어난다(내림, 25웨이브 무렵 트리 전부)
 const HQ_RESEARCH: int = 1 ## 살아 있는 본부마다 정산 때 받는 연구수치
 
 
@@ -310,37 +310,37 @@ const HQ_RESEARCH: int = 1 ## 살아 있는 본부마다 정산 때 받는 연�
 ## branch: 가지(food·gold·science·war, 정착은 ""), pre: 부모 [하나], bonus: 작은 노드(◦)의 효과 (키 → 값, tech_bonus로 더한다)
 const TECHS: Dictionary = {
 	"settlement": {"name": "정착", "desc": "집 레벨 2", "branch": "", "pre": []},
-	"toolmaking": {"name": "도구", "desc": "생산 틱 식량 +2", "branch": "food", "pre": ["settlement"]},
-	"irrigation": {"name": "관개", "desc": "밭 레벨 2", "branch": "food", "pre": ["toolmaking"]},
+	"toolmaking": {"name": "채집", "desc": "생산 틱 식량 +2", "branch": "food", "pre": ["settlement"]},
+	"irrigation": {"name": "관개", "desc": "밭 레벨 2, 밭·농장 식량 +10%", "branch": "food", "pre": ["toolmaking"]},
 	"fishing": {"name": "낚시", "desc": "낚시터 해금", "branch": "food", "pre": ["toolmaking"]},
 	"waterwheel": {"name": "물레방아", "desc": "밭 레벨 3", "branch": "food", "pre": ["irrigation"]},
-	"s_food": {"name": "◦ 식량", "desc": "생산 틱 식량 +1", "branch": "food", "pre": ["irrigation"], "bonus": {"food_tick": 1.0}},
-	"s_fish": {"name": "◦ 낚시터", "desc": "낚시터·어촌 식량 +5%", "branch": "food", "pre": ["fishing"], "bonus": {"fish": 0.05}},
-	"s_farm1": {"name": "◦ 밭 1", "desc": "밭·농장 식량 +5%", "branch": "food", "pre": ["waterwheel"], "bonus": {"farm": 0.05}},
-	"tools": {"name": "농기구", "desc": "밭·농장 식량 +30%", "branch": "food", "pre": ["s_farm1"]},
-	"crop_rotation": {"name": "윤작", "desc": "농장 진화", "branch": "food", "pre": ["tools"]},
-	"s_farm2": {"name": "◦ 밭 2", "desc": "밭·농장 식량 +5%", "branch": "food", "pre": ["tools"], "bonus": {"farm": 0.05}},
+	"s_food": {"name": "◦ 저장고", "desc": "생산 틱 식량 +1", "branch": "food", "pre": ["irrigation"], "bonus": {"food_tick": 1.0}},
+	"s_fish": {"name": "◦ 그물", "desc": "낚시터·어촌 식량 +5%", "branch": "food", "pre": ["fishing"], "bonus": {"fish": 0.05}},
+	"s_farm1": {"name": "◦ 비료", "desc": "밭·농장 식량 +5%", "branch": "food", "pre": ["waterwheel"], "bonus": {"farm": 0.05}},
+	"tools": {"name": "농기구", "desc": "밭·농장 식량 +20%", "branch": "food", "pre": ["waterwheel"]},
+	"crop_rotation": {"name": "대규모 경작", "desc": "농장 진화", "branch": "food", "pre": ["tools"]},
+	"s_farm2": {"name": "◦ 개간", "desc": "밭·농장 식량 +5%", "branch": "food", "pre": ["tools"], "bonus": {"farm": 0.05}},
 	"windmill": {"name": "풍차", "desc": "밭·농장 식량 +50%", "branch": "food", "pre": ["crop_rotation"]},
-	"math": {"name": "수학", "desc": "시장 해금, 집 골드 +20%", "branch": "gold", "pre": ["settlement"]},
-	"measures": {"name": "도량형", "desc": "집 레벨 3, 시장 레벨 2", "branch": "gold", "pre": ["math"]},
-	"s_house1": {"name": "◦ 집 1", "desc": "집·저택 골드 +5%", "branch": "gold", "pre": ["math"], "bonus": {"house": 0.05}},
-	"commerce": {"name": "상업", "desc": "교역소 해금, 시장 레벨 3", "branch": "gold", "pre": ["measures"]},
+	"math": {"name": "수학", "desc": "집 골드 +20%", "branch": "gold", "pre": ["settlement"]},
+	"measures": {"name": "물물교환", "desc": "시장 해금, 집 레벨 3", "branch": "gold", "pre": ["math"]},
+	"s_house1": {"name": "◦ 임대", "desc": "집·저택 골드 +5%", "branch": "gold", "pre": ["math"], "bonus": {"house": 0.05}},
+	"commerce": {"name": "상업", "desc": "교역소 해금, 시장 레벨 2", "branch": "gold", "pre": ["measures"]},
 	"construction": {"name": "건축", "desc": "건설·레벨업·진화 시간 -20%, 돌길 진화", "branch": "gold", "pre": ["measures"]},
-	"currency": {"name": "화폐", "desc": "저택 진화, 생산 골드 +20%", "branch": "gold", "pre": ["commerce"]},
-	"s_build": {"name": "◦ 건설", "desc": "건설비 -3%", "branch": "gold", "pre": ["construction"], "bonus": {"build_cost": 0.03}},
+	"currency": {"name": "화폐", "desc": "저택 진화, 시장 레벨 3, 생산 골드 +20%", "branch": "gold", "pre": ["commerce"]},
+	"s_build": {"name": "◦ 규격 자재", "desc": "건설비 -3%", "branch": "gold", "pre": ["construction"], "bonus": {"build_cost": 0.03}},
 	"banking": {"name": "은행", "desc": "교역소 레벨 2, 생산 골드 +15%", "branch": "gold", "pre": ["currency"]},
-	"s_house2": {"name": "◦ 집 2", "desc": "집·저택 골드 +5%", "branch": "gold", "pre": ["currency"], "bonus": {"house": 0.05}},
+	"s_house2": {"name": "◦ 세금", "desc": "집·저택 골드 +5%", "branch": "gold", "pre": ["currency"], "bonus": {"house": 0.05}},
 	"guilds": {"name": "길드", "desc": "교역소 레벨 3, 건설비 -15%", "branch": "gold", "pre": ["banking"]},
 	"writing": {"name": "문자", "desc": "도서관 해금", "branch": "science", "pre": ["settlement"]},
 	"philosophy": {"name": "철학", "desc": "도서관 레벨 2, 도시마다 연구수치 +1", "branch": "science", "pre": ["writing"]},
 	"shipbuilding": {"name": "조선", "desc": "조선소 해금, 낚시터·항구 레벨 2", "branch": "science", "pre": ["writing"]},
-	"s_sci1": {"name": "◦ 연구 1", "desc": "연구수치 +5%", "branch": "science", "pre": ["writing"], "bonus": {"science": 0.05}},
+	"s_sci1": {"name": "◦ 기록 보관", "desc": "연구수치 +5%", "branch": "science", "pre": ["writing"], "bonus": {"science": 0.05}},
 	"astronomy": {"name": "천문학", "desc": "천문대 해금, 도서관 레벨 3", "branch": "science", "pre": ["philosophy"]},
 	"navigation": {"name": "항해술", "desc": "낚시터·항구 레벨 3, 보트 속도 +25%, 교역 NPC +30초", "branch": "science", "pre": ["shipbuilding"]},
 	"education": {"name": "교육", "desc": "대학 진화, 천문대 레벨 2", "branch": "science", "pre": ["astronomy"]},
-	"s_sci2": {"name": "◦ 연구 2", "desc": "연구수치 +5%", "branch": "science", "pre": ["astronomy"], "bonus": {"science": 0.05}},
+	"s_sci2": {"name": "◦ 관측 일지", "desc": "연구수치 +5%", "branch": "science", "pre": ["astronomy"], "bonus": {"science": 0.05}},
 	"compass": {"name": "나침반", "desc": "등대 해금, 어촌 진화", "branch": "science", "pre": ["navigation"]},
-	"s_boat": {"name": "◦ 보트", "desc": "보트 이동속도 +10%", "branch": "science", "pre": ["navigation"], "bonus": {"boat": 0.1}},
+	"s_boat": {"name": "◦ 돛", "desc": "보트 이동속도 +10%", "branch": "science", "pre": ["navigation"], "bonus": {"boat": 0.1}},
 	"printing": {"name": "인쇄술", "desc": "천문대 레벨 3, 과학 건물 연구수치 +30%", "branch": "science", "pre": ["education"]},
 	"cartography": {"name": "지도 제작", "desc": "유닛 시야 +1칸, 남은 유적지를 미니맵에 표시", "branch": "science", "pre": ["compass"]},
 	"mining": {"name": "채광", "desc": "광산 해금", "branch": "war", "pre": ["settlement"]},
@@ -348,12 +348,12 @@ const TECHS: Dictionary = {
 	"archery": {"name": "궁술", "desc": "방어탑·원거리 유닛 해금", "branch": "war", "pre": ["mining"]},
 	"masonry": {"name": "석공", "desc": "광산 레벨 2, 건물·도시 최대 체력 +10%", "branch": "war", "pre": ["mining"]},
 	"ironwork": {"name": "철기 제작", "desc": "병영·광산 레벨 3", "branch": "war", "pre": ["bronze"]},
-	"s_hp": {"name": "◦ 체력", "desc": "모든 병사 체력 +3%", "branch": "war", "pre": ["bronze"], "bonus": {"soldier_hp": 0.03}},
+	"s_hp": {"name": "◦ 방패", "desc": "모든 병사 체력 +3%", "branch": "war", "pre": ["bronze"], "bonus": {"soldier_hp": 0.03}},
 	"fortification": {"name": "축성", "desc": "방어탑 레벨 2", "branch": "war", "pre": ["archery"]},
-	"s_tower": {"name": "◦ 방어탑", "desc": "방어탑·요새 공격 +5%", "branch": "war", "pre": ["archery"], "bonus": {"tower_atk": 0.05}},
+	"s_tower": {"name": "◦ 화살촉", "desc": "방어탑·요새 공격 +5%", "branch": "war", "pre": ["archery"], "bonus": {"tower_atk": 0.05}},
 	"armor": {"name": "갑옷 제작", "desc": "모든 병사 체력 +20%", "branch": "war", "pre": ["ironwork"]},
 	"furnace": {"name": "용광로", "desc": "제련소 진화, 모든 병사 공격 +20%", "branch": "war", "pre": ["ironwork"]},
-	"s_atk": {"name": "◦ 공격", "desc": "모든 병사 공격 +3%", "branch": "war", "pre": ["ironwork"], "bonus": {"soldier_atk": 0.03}},
+	"s_atk": {"name": "◦ 숫돌", "desc": "모든 병사 공격 +3%", "branch": "war", "pre": ["ironwork"], "bonus": {"soldier_atk": 0.03}},
 	"engineering": {"name": "공학", "desc": "방어탑 레벨 3, 레벨업·진화 비용 -20%", "branch": "war", "pre": ["fortification"]},
 	"drill": {"name": "군사 훈련", "desc": "인구 상한 +6", "branch": "war", "pre": ["armor"]},
 	"siege": {"name": "공성 기계", "desc": "요새 진화, 방어탑·요새 공격 +25%", "branch": "war", "pre": ["engineering"]},
@@ -364,7 +364,7 @@ const TECH_BRANCHES: Dictionary = {"science": Vector2(0, -1), "gold": Vector2(1,
 const LEVEL_TECHS: Dictionary = {
 	HOUSE: ["settlement", "measures"], FARM: ["irrigation", "waterwheel"], FISHERY: ["shipbuilding", "navigation"],
 	MINE: ["masonry", "ironwork"], BARRACKS: ["bronze", "ironwork"], SHOOTING_RANGE: ["bronze", "ironwork"],
-	MARKET: ["measures", "commerce"], TRADING_POST: ["banking", "guilds"], LIBRARY: ["philosophy", "astronomy"],
+	MARKET: ["commerce", "currency"], TRADING_POST: ["banking", "guilds"], LIBRARY: ["philosophy", "astronomy"],
 	OBSERVATORY: ["education", "printing"], TOWER: ["fortification", "engineering"], PORT: ["shipbuilding", "navigation"],
 }
 ## 연구 효과 수치 (기획서 5.4)
@@ -398,10 +398,12 @@ static func level_tech(id: int, to_level: int) -> String:
 
 ## 연구수치로 이미 포인트를 gained개 얻었을 때 다음 포인트에 필요한 연구수치 (기획서 5.4)
 static func research_threshold(gained: int) -> int:
-	return RESEARCH_FIRST + gained * RESEARCH_STEP
+	return RESEARCH_FIRST + floori(gained * RESEARCH_STEP)
 
 
 static func tech_cost(id: String) -> int:
+	if TECHS[id].has("bonus"):
+		return 1 # 작은 노드는 깊이와 상관없이 1점 (기획서 5.4)
 	return TECH_COST_BY_DEPTH[mini(tech_depth(id), TECH_COST_BY_DEPTH.size() - 1)] # 가운데에서 멀수록 비싸다 (기획서 5.4)
 
 

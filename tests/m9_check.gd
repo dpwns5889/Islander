@@ -4,14 +4,14 @@ extends SceneTree
 
 func _initialize() -> void:
 	var fails: int = 0
-	# 테크트리 구조: 13개, 비용은 열 번호(1~4점), 선행은 모두 존재하는 연구 (문명5식)
+	# 가지식 트리 구조: 48개, 비용은 깊이(작은 노드는 1점), 부모는 한 칸 안쪽 (기획서 5.4)
 	fails += _check(Balance.TECHS.size() == 48, "연구 48개 (핵심 35 + 작은 노드 13)")
 	var total: int = 0
 	for id in Balance.TECHS:
 		total += Balance.tech_cost(id)
 		for pre: String in Balance.tech_prereqs(id):
 			fails += _check(Balance.TECHS.has(pre) and Balance.tech_depth(pre) == Balance.tech_depth(id) - 1, "%s 부모 %s는 한 칸 안쪽" % [id, pre])
-	fails += _check(total == 92 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 1 and Balance.tech_cost("siege") == 3, "비용은 깊이 0~2 1점 · 3~4 2점 · 5 이상 3점, 전부 92점 (%d)" % total)
+	fails += _check(total == 78 and Balance.tech_cost("settlement") == 1 and Balance.tech_cost("archery") == 1 and Balance.tech_cost("siege") == 3, "비용은 깊이 0~2 1점 · 3~4 2점 · 5 이상 3점, 작은 노드 1점, 전부 78점 (%d)" % total)
 	fails += _check(Balance.tech_prereqs("settlement").is_empty() and Balance.tech_prereqs("math") == ["settlement"] and Balance.tech_prereqs("furnace") == ["ironwork"], "가운데 정착, 부모는 하나")
 	# 연구: 포인트와 선행 조건
 	var gs: Node = load("res://assets/scripts/game_state.gd").new()
@@ -20,11 +20,11 @@ func _initialize() -> void:
 	fails += _check(gs.research("settlement") and gs.research_points == 9, "정착 연구")
 	fails += _check(not gs.can_research("irrigation"), "선행(도구) 없이는 관개 불가")
 	fails += _check(not gs.can_research("furnace"), "선행 없이는 용광로 불가")
-	fails += _check(gs.research("toolmaking") and gs.research_points == 8, "도구 연구: 포인트 1 소모")
+	fails += _check(gs.research("toolmaking") and gs.research_points == 8, "채집 연구: 포인트 1 소모")
 	gs.research("tools") # 선행이 없으면 무시
-	fails += _check(not gs.has_tech("tools"), "◦ 밭 1 없이는 농기구 불가 (기획서 5.4)")
+	fails += _check(not gs.has_tech("tools"), "물레방아 없이는 농기구 불가 (기획서 5.4)")
 	gs.research_points = 8
-	fails += _check(gs.research("irrigation") and gs.research("waterwheel") and gs.research("s_farm1") and gs.research("tools") and gs.research_points == 0 and gs.has_tech("tools"), "관개·물레방아·◦ 밭 1·농기구 연구: 1·2·2·3점")
+	fails += _check(gs.research("irrigation") and gs.research("waterwheel") and gs.research("tools") and gs.research("s_farm1") and gs.research_points == 2 and gs.has_tech("tools"), "관개·물레방아·농기구·◦ 비료 연구: 1·2·2·1점")
 	fails += _check(not gs.can_research("currency"), "화폐는 상업이 필요하다")
 	fails += _check(not gs.research("waterwheel"), "같은 연구를 두 번 못 한다")
 	gs.research_points = 20
@@ -50,8 +50,8 @@ func _initialize() -> void:
 	var hq_gold: int = Balance.HQ_BASE_GOLD * f.hqs.size() # 본부 기본 골드
 	fails += _check(f.income() == Vector2i(7 + hq_gold, 5 + plains), "연구 없음: 골드 %d, 식량 %d" % [7 + hq_gold, 5 + plains])
 	fails += _check(f.income({"math": true}).x == 8 + hq_gold, "수학: 집 골드 +20%")
-	fails += _check(f.income({"tools": true}).y == floori(5 * 1.3 + plains), "농기구: 밭 +30%")
-	fails += _check(f.income({"tools": true, "windmill": true}).y == floori(5 * 1.8 + plains), "농기구+풍차: 밭 +80%")
+	fails += _check(f.income({"irrigation": true, "tools": true}).y == floori(5 * 1.3 + plains) and f.income({"irrigation": true}).y == floori(5 * 1.1 + plains), "관개 +10%·농기구 +20%: 밭 +30%")
+	fails += _check(f.income({"irrigation": true, "tools": true, "windmill": true}).y == floori(5 * 1.8 + plains), "관개+농기구+풍차: 밭 +80%")
 	fails += _check(f.income({"waterwheel": true}).y == 5, "물레방아: 식량 효과 없음(밭 레벨 3 해금)")
 	fails += _check(f.income({"toolmaking": true}).y == 5 + plains + 2, "도구: 식량 +2")
 	fails += _check(f.income({"currency": true}).x == floori((7 + hq_gold) * 1.2), "화폐: 정산 골드 +20%")

@@ -25,8 +25,12 @@ func _initialize() -> void:
 		var pre: Array = Balance.tech_prereqs(id)
 		fails += _check(id == "settlement" or (pre.size() == 1 and (pre[0] == "settlement" or Balance.TECHS[pre[0]]["branch"] == Balance.TECHS[id]["branch"]) and Balance.TECH_BRANCHES.has(Balance.TECHS[id]["branch"])), "%s 부모 하나, 같은 가지" % id)
 	fails += _check(Balance.TECHS.size() == 48 and small == 13, "핵심 35 + 작은 노드 13 (%d, %d)" % [Balance.TECHS.size(), small])
+	for id: String in Balance.TECHS:
+		for pre: String in Balance.tech_prereqs(id):
+			fails += _check(not Balance.TECHS[pre].has("bonus"), "작은 노드 %s 뒤에 %s가 달리면 안 된다" % [pre, id])
+		fails += _check(not Balance.TECHS[id].has("bonus") or Balance.tech_cost(id) == 1, "작은 노드 %s는 1점" % id)
 	for base: int in Balance.LEVEL_TECHS:
-		var late: int = 1 if base == Balance.TOWER else 0 # 방어탑은 해금(궁술)이 깊이 2라 한 칸씩 뒤
+		var late: int = 1 if base == Balance.TOWER or base == Balance.MARKET else 0 # 방어탑·시장은 해금이 깊이 2라 한 칸씩 뒤
 		fails += _check((Balance.tech_depth(Balance.level_tech(base, 2)) <= 2 + late and Balance.tech_depth(Balance.level_tech(base, 3)) <= 3 + late) or base == Balance.TRADING_POST or base == Balance.OBSERVATORY, "%s 레벨 연구 깊이" % Balance.BUILDINGS[base]["name"])
 	fails += _check(Balance.tech_cost("settlement") == 1 and Balance.tech_cost("irrigation") == 1 and Balance.tech_cost("waterwheel") == 2 and Balance.tech_cost("windmill") == 3, "비용: 깊이 0~2 1점, 3~4 2점, 5 이상 3점")
 	fails += _check(is_equal_approx(Balance.tech_bonus({"s_farm1": true, "s_farm2": true, "tools": true}, "farm"), 0.1), "작은 노드 보너스는 더한다")

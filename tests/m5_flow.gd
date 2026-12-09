@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var gs: Node = root.get_node("GameState")
 	main.found_start(preload("res://tests/coastal_start.gd").pick(main.field))
 	gs.gold = 1000
-	gs.researched["math"] = true # 시장은 교역 연구가 있어야 짓는다
+	gs.researched["measures"] = true # 시장은 물물교환 연구가 있어야 짓는다 (기획서 5.4)
 	# 웨이브를 막고 생산 틱이 돌면 도시 레벨이 오른다
 	var hq0: Vector2i = main.field.hqs.keys()[0]
 	main.field.hq_food[hq0] = 19 # 정산 식량(평원 칸 수)과 합쳐 기준(5)을 넘게 한다
