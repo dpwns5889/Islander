@@ -4,7 +4,7 @@ extends Node
 const PATH: String = "user://save.json"
 const RUN_PATH: String = "user://run.json"
 const SETTINGS_PATH: String = "user://settings.json"
-const RUN_FORMAT: int = 2 ## 판 저장 형식 번호. 다르면 무시한다 (2: 0.2.33 분대 삭제)
+const RUN_FORMAT: int = 2 ## 판 저장 형식 번호. 다르면 무시한다 (2: 0.3.01 분대 삭제)
 const WINDOW_SIZE: Vector2i = Vector2i(1600, 900) ## 전체화면을 끌 때의 창 크기
 var best_wave: int = 0
 var run_path: String = RUN_PATH ## 점검 스크립트는 다른 파일로 바꿔 실제 저장을 건드리지 않는다
