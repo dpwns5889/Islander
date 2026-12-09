@@ -13,6 +13,7 @@ var researched: Dictionary = {} ## 연구를 마친 항목 id → true (기획�
 var run_seed: int = randi() ## 이 판의 적 구성을 정하는 값. 같은 웨이브는 예고와 전투에서 같은 구성이 나온다 (기획서 6장)
 var forge: Dictionary = {"atk": 0, "hp": 0} ## 대장간 강화 연구를 마친 단계 (기획서 5.1.2)
 var relics: Array[String] = [] ## 얻은 유물 id, 얻은 순서 (기획서 5.7)
+var stats: Dictionary = RunStats.empty() ## 이 판의 플레이 통계 (기획서 7.6)
 var load_on_start: bool = false ## 메인 메뉴의 이어하기: 다음 게임 화면이 저장한 판을 불러온다 (기획서 7.4)
 
 
@@ -27,13 +28,14 @@ func reset() -> void:
 	forge = {"atk": 0, "hp": 0}
 	relics.clear()
 	run_seed = randi()
+	stats = RunStats.empty()
 	changed.emit()
 
 
 ## 판 저장용 (기획서 7.4)
 func to_dict() -> Dictionary:
 	return {"gold": gold, "food": food, "wave": wave, "rp": research_points, "rp_progress": research_progress,
-		"rp_gained": research_gained, "researched": researched.keys(), "run_seed": run_seed, "relics": relics, "forge": forge}
+		"rp_gained": research_gained, "researched": researched.keys(), "run_seed": run_seed, "relics": relics, "forge": forge, "stats": stats}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -50,10 +52,14 @@ func from_dict(d: Dictionary) -> void:
 	relics.assign(d.get("relics", [])) # 유물이 없는 옛 저장은 유물 없음
 	var fg: Dictionary = d.get("forge", {})
 	forge = {"atk": int(fg.get("atk", 0)), "hp": int(fg.get("hp", 0))}
+	stats = RunStats.restore(d["stats"]) if d.has("stats") else RunStats.empty() # 통계가 없는 옛 저장은 빈 통계
 	changed.emit()
 
 
-func add(g: int, f: int) -> void:
+## why: 통계에 남길 수입 항목 (기획서 7.6)
+func add(g: int, f: int, why: String = "기타") -> void:
+	if g > 0:
+		RunStats.gold(stats, true, why, g)
 	gold += g
 	food += f
 	changed.emit()
@@ -74,6 +80,7 @@ func add_research_progress(n: int) -> int:
 
 ## 본부가 파괴되면 보유 골드·식량이 rate만큼 줄어든다(내림) (기획서 5.5)
 func lose_share(rate: float) -> void:
+	RunStats.gold(stats, false, "도시 함락", gold - floori(gold * (1.0 - rate)))
 	gold = floori(gold * (1.0 - rate))
 	food = floori(food * (1.0 - rate))
 	changed.emit()
@@ -130,9 +137,11 @@ func upgrade_discounted(cost: int) -> int:
 	return roundi(cost * (1.0 - Balance.ENGINEERING_UPGRADE_DISCOUNT if has_tech("engineering") else 1.0))
 
 
-func spend(cost: int, food_cost: int = 0) -> bool:
+## why: 통계에 남길 지출 항목 (기획서 7.6)
+func spend(cost: int, food_cost: int = 0, why: String = "기타") -> bool:
 	if gold < cost or food < food_cost:
 		return false
+	RunStats.gold(stats, false, why, cost)
 	gold -= cost
 	food -= food_cost
 	changed.emit()
@@ -141,4 +150,12 @@ func spend(cost: int, food_cost: int = 0) -> bool:
 
 func next_wave() -> void:
 	wave += 1
+	changed.emit()
+
+
+## 취소로 돌려받는다: 통계에서는 그 지출을 줄인다 (기획서 7.6)
+func refund(g: int, f: int, why: String) -> void:
+	RunStats.gold(stats, false, why, -g)
+	gold += g
+	food += f
 	changed.emit()

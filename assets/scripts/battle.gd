@@ -187,7 +187,7 @@ func queue_unit(c: Vector2i, type: String) -> bool:
 	if not can_queue(c, type):
 		return false
 	var price: int = train_price(type)
-	gs.spend(price)
+	gs.spend(price, 0, "유닛 생산")
 	if not queues.has(c):
 		queues[c] = []
 	(queues[c] as Array).append({"type": type, "kind": Balance.TRAIN[type]["units"][field.levels[c] - 1], "left": train_time(type), "gold": price})
@@ -199,7 +199,7 @@ func cancel_unit(c: Vector2i, i: int) -> bool:
 	var q: Array = queues.get(c, [])
 	if i < 0 or i >= q.size():
 		return false
-	gs.add(int(q[i]["gold"]), 0)
+	gs.refund(int(q[i]["gold"]), 0, "유닛 생산")
 	q.remove_at(i)
 	if q.is_empty():
 		queues.erase(c)
@@ -281,7 +281,7 @@ func queue_settler(c: Vector2i) -> bool:
 	if not can_settler(c):
 		return false
 	var cost: Vector2i = Balance.settler_cost(field.hqs.size())
-	gs.spend(cost.x, cost.y)
+	gs.spend(cost.x, cost.y, "개척자")
 	settler_jobs[c] = {"left": Balance.SETTLER_TIME, "cost": cost}
 	return true
 
@@ -291,7 +291,7 @@ func cancel_settler(c: Vector2i) -> bool:
 	if not settler_jobs.has(c):
 		return false
 	var cost: Vector2i = settler_jobs[c]["cost"]
-	gs.add(cost.x, cost.y)
+	gs.refund(cost.x, cost.y, "개척자")
 	settler_jobs.erase(c)
 	return true
 
@@ -360,7 +360,7 @@ func _warship_turn(w: Unit, dt: float) -> void:
 			break
 	if t != null:
 		if w.cooldown <= 0.0:
-			t.hp -= w.atk
+			_hit(Balance.UNITS[w.kind]["name"], t, w.atk, true)
 			w.cooldown = Balance.ATTACK_INTERVAL
 			_shot_fx(w.position, t.position)
 			_sfx("tower")
@@ -532,7 +532,7 @@ func start_forge(c: Vector2i, line: String) -> bool:
 	if not can_forge(c, line):
 		return false
 	var cost: int = forge_cost(line)
-	gs.spend(cost)
+	gs.spend(cost, 0, "대장간")
 	forge_jobs[c] = {"line": line, "left": Balance.FORGE_TIME, "cost": cost}
 	return true
 
@@ -541,7 +541,7 @@ func start_forge(c: Vector2i, line: String) -> bool:
 func cancel_forge(c: Vector2i) -> bool:
 	if not forge_jobs.has(c):
 		return false
-	gs.add(int(forge_jobs[c]["cost"]), 0)
+	gs.refund(int(forge_jobs[c]["cost"]), 0, "대장간")
 	forge_jobs.erase(c)
 	return true
 
@@ -615,6 +615,13 @@ func apply_tech(id: String) -> void:
 ## 보트 한 척에 탑승할 수 있는 병사 수: 항구 레벨로 정해진다
 func boat_capacity(b: Unit) -> int:
 	return maxi(1, floori(Balance.PORT_CAPACITY_LV[field.levels[b.home_port] - 1] * field.performance(b.home_port)))
+
+
+## by가 t에게 피해를 준다. 통계에는 남은 체력까지만 피해로 센다 (기획서 7.6)
+func _hit(by: String, t: Unit, amount: float, ally: bool) -> void:
+	var before: float = t.hp
+	t.hp -= amount
+	RunStats.hit(gs.stats, by, Balance.UNITS[t.kind]["name"], minf(amount, maxf(before, 0.0)), before > 0.0 and t.hp <= 0.0, ally)
 
 
 func _prune(arr: Array[Unit]) -> void:
@@ -739,7 +746,7 @@ func _soldier_turn(u: Unit, dt: float) -> void:
 	var t: Unit = null if settler else (_nearest(u.position, pirates, u.island) if ordered else _guard_target(u))
 	if t != null and (not ordered or _dist(u.position, t.position) <= Balance.AGGRO_RANGE):
 		if _engage(u, t.position, dt):
-			t.hp -= u.atk
+			_hit(Balance.UNITS[u.kind]["name"], t, u.atk, true)
 			u.cooldown = Balance.ATTACK_INTERVAL
 			u.lunge(t.position)
 			_sfx("hit") # 전투 효과음 (기획서 9.1)
@@ -870,8 +877,16 @@ func _pirate_turn(u: Unit, dt: float) -> void:
 	u.lunge(tpos)
 	_sfx("hit")
 	if tunit != null:
-		tunit.hp -= u.atk
-	elif field.damage(tcell, u.atk): # 본부가 파괴되면 보유 골드·식량이 줄어든다 (기획서 5.5)
+		_hit(Balance.UNITS[u.kind]["name"], tunit, u.atk, false)
+		return
+	var bname: String = "도시" if field.hqs.has(tcell) else str(Balance.BUILDINGS[field.buildings[tcell]]["name"]) if field.buildings.has(tcell) else ""
+	var before: float = field.hqs[tcell] if field.hqs.has(tcell) else float(field.hp.get(tcell, 0.0))
+	var hq_down: bool = field.damage(tcell, u.atk)
+	var gone: bool = bname != "" and not field.hqs.has(tcell) and not field.buildings.has(tcell)
+	RunStats.hit(gs.stats, Balance.UNITS[u.kind]["name"], "건물", minf(u.atk, maxf(before, 0.0)), gone, false)
+	if gone:
+		RunStats.building_lost(gs.stats, bname)
+	if hq_down: # 본부가 파괴되면 보유 골드·식량이 줄어든다 (기획서 5.5)
 		gs.lose_share(Balance.HQ_LOSS_RATE)
 
 
@@ -898,7 +913,7 @@ func _shoot(c: Vector2i, atk: float, rng_: float, dt: float) -> void:
 			best = d
 			t = e
 	if t != null:
-		t.hp -= atk
+		_hit("방어탑", t, atk, true)
 		_tower_cd[c] = Balance.TOWER_INTERVAL
 		_shot_fx(from, t.position)
 		_sfx("tower")
