@@ -1265,6 +1265,7 @@ func research_income(techs: Dictionary = {}) -> int:
 		elif buildings[c] == Balance.OBSERVATORY:
 			sci += Balance.OBSERVATORY_RESEARCH_LV[levels[c] - 1] * performance(c)
 	n += sci * (Balance.PRINTING_SCIENCE_MULT if techs.has("printing") else 1.0) # 인쇄술 (기획서 5.4)
+	n *= 1.0 + Balance.tech_bonus(techs, "science") # ◦ 연구 (기획서 5.4)
 	if relics.has("scroll"): # 고대 두루마리 (기획서 5.7)
 		n += Balance.RELIC_RESEARCH
 	return floori(n)
@@ -1275,8 +1276,9 @@ func research_income(techs: Dictionary = {}) -> int:
 func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> Vector2i:
 	var gold: float = 0.0
 	var food: float = 0.0
-	var house_mult: float = 1.2 if techs.has("math") else 1.0
-	var farm_mult: float = 1.0 + (0.3 if techs.has("tools") else 0.0) + (0.5 if techs.has("windmill") else 0.0)
+	var house_mult: float = (1.2 if techs.has("math") else 1.0) + Balance.tech_bonus(techs, "house") # ◦ 집은 더한다 (기획서 5.4)
+	var farm_mult: float = 1.0 + (0.3 if techs.has("tools") else 0.0) + (0.5 if techs.has("windmill") else 0.0) + Balance.tech_bonus(techs, "farm")
+	var fish_mult: float = 1.0 + Balance.tech_bonus(techs, "fish")
 	for c in buildings:
 		if not _counts(c, owner): # 영역 밖 건물은 생산하지 않는다 (기획서 5.3)
 			continue
@@ -1291,10 +1293,11 @@ func income(techs: Dictionary = {}, owner: Vector2i = Vector2i(-999, -999)) -> V
 		elif buildings[c] == Balance.FARMSTEAD:
 			food += Balance.FARMSTEAD_FOOD_LV[levels[c] - 1] * (farm_mult + _river_bonus(c)) * performance(c)
 		elif buildings[c] == Balance.FISHERY or buildings[c] == Balance.FISH_VILLAGE:
-			food += fishing_food(c)
+			food += fishing_food(c) * fish_mult
 	gold += Balance.HQ_BASE_GOLD * (hqs.size() if owner.x == -999 else 1) # 살아 있는 본부마다 기본 골드 (기획서 5.1)
 	if techs.has("toolmaking"):
 		food += Balance.TOOLMAKING_FOOD
+	food += Balance.tech_bonus(techs, "food_tick")
 	gold *= 1.0 + (Balance.CURRENCY_GOLD_MULT - 1.0 if techs.has("currency") else 0.0) + (Balance.BANKING_GOLD if techs.has("banking") else 0.0) # 화폐·은행은 더한다 (기획서 5.4)
 	if relics.has("gold_pouch"): # 금화 주머니·풍요의 뿔: 합계에 곱한다 (기획서 5.7)
 		gold *= Balance.RELIC_GOLD_MULT

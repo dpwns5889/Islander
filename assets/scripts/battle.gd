@@ -85,6 +85,7 @@ func add_port(c: Vector2i) -> void:
 	b.speed *= Balance.BOAT_SPEED_LV[field.levels[c] - 1]
 	if gs.has_tech("navigation"): # 항해술 (기획서 5.4)
 		b.speed *= Balance.NAVIGATION_BOAT_SPEED
+	b.speed *= 1.0 + Balance.tech_bonus(gs.researched, "boat") # ◦ 보트
 	if gs.has_relic("compass"): # 항해 나침반 (기획서 5.7)
 		b.speed *= Balance.RELIC_SPEED_MULT
 
@@ -494,6 +495,8 @@ func _spawn_unit(kind: int, cell: Vector2i) -> Unit:
 	if Balance.SOLDIER_KINDS.has(kind):
 		u.hp *= Balance.ARMOR_HP_MULT if gs.has_tech("armor") else 1.0
 		u.atk *= Balance.FURNACE_ATK_MULT if gs.has_tech("furnace") else 1.0
+		u.hp *= 1.0 + Balance.tech_bonus(gs.researched, "soldier_hp") # ◦ 체력·공격 (기획서 5.4)
+		u.atk *= 1.0 + Balance.tech_bonus(gs.researched, "soldier_atk")
 	if Balance.SOLDIER_KINDS.has(kind) and kind != Balance.U_SETTLER: # 대장간 강화 (기획서 5.1.2)
 		u.atk *= forge_mult("atk")
 		u.hp *= forge_mult("hp")
@@ -598,9 +601,13 @@ func apply_tech(id: String) -> void:
 			u.hp *= Balance.ARMOR_HP_MULT
 		elif id == "furnace":
 			u.atk *= Balance.FURNACE_ATK_MULT
-	if id == "navigation":
-		for b in boats:
+		var bonus: Dictionary = Balance.TECHS[id].get("bonus", {}) # ◦ 체력·공격: 지금 병사에도 (기획서 5.4)
+		u.hp *= 1.0 + float(bonus.get("soldier_hp", 0.0))
+		u.atk *= 1.0 + float(bonus.get("soldier_atk", 0.0))
+	for b in boats:
+		if id == "navigation":
 			b.speed *= Balance.NAVIGATION_BOAT_SPEED
+		b.speed *= 1.0 + float(Balance.TECHS[id].get("bonus", {}).get("boat", 0.0))
 
 
 ## 보트 한 척에 탑승할 수 있는 병사 수: 항구 레벨로 정해진다
@@ -872,7 +879,7 @@ func _towers_turn(dt: float) -> void:
 	for c in field.buildings:
 		if Balance.is_tower(field.buildings[c]) and not field.is_building(c): # 새로 짓는 방어탑은 공격하지 않는다 (기획서 5.1.1)
 			var lv: int = field.levels[c]
-			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c) * (Balance.SIEGE_TOWER_ATK_MULT if gs.has_tech("siege") else 1.0), Balance.tower_range(field.buildings[c], lv) + (Balance.RELIC_TOWER_RANGE if gs.has_relic("hawk_eye") else 0.0), dt)
+			_shoot(c, Balance.tower_atk(field.buildings[c], lv) * field.performance(c) * ((Balance.SIEGE_TOWER_ATK_MULT if gs.has_tech("siege") else 1.0) + Balance.tech_bonus(gs.researched, "tower_atk")), Balance.tower_range(field.buildings[c], lv) + (Balance.RELIC_TOWER_RANGE if gs.has_relic("hawk_eye") else 0.0), dt)
 
 
 ## c 칸의 방어탑이 사거리 안 가장 가까운 해적을 쏜다

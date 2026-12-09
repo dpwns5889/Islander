@@ -33,7 +33,7 @@ func _initialize() -> void:
 	main.set_build(Balance.TOWER)
 	fails += _check(not main._build_ok(wall) and not main.build_buttons[Balance.TOWER].visible, "궁술 전에는 방어탑이 목록에 없다")
 	gs.research_points = 5
-	fails += _check(main.research("settlement") and main.research("toolmaking") and main.research("archery"), "궁술 연구")
+	fails += _check(main.research("settlement") and main.research("mining") and main.research("archery"), "궁술 연구 (채광 뒤)")
 	main._refresh_hud()
 	fails += _check(main.build_buttons[Balance.TOWER].visible and not main.build_buttons[Balance.TOWER].disabled, "궁술 뒤에는 방어탑이 보이고 누를 수 있다")
 	main.set_build(Balance.TOWER)

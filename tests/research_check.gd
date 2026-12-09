@@ -1,5 +1,5 @@
 extends SceneTree
-## 연구 확장 점검: 35개 트리 구조, 강화 잠금, 새 연구 효과 (기획서 5.2, 5.4)
+## 연구 점검: 가지식 트리 구조(핵심 35 + 작은 노드 13), 강화 잠금, 연구 효과 (기획서 5.2, 5.4)
 ## godot --headless --script tests/research_check.gd
 
 
@@ -18,14 +18,20 @@ func _initialize() -> void:
 			fails += _check(_ancestors(Balance.BUILDINGS[to]["tech"]).has(lv3), "%s 진화 연구는 레벨 3 연구 %s 뒤" % [Balance.BUILDINGS[to]["name"], lv3])
 		fails += _check(Balance.level_tech(base, 2) != Balance.level_tech(base, 3), "%s 레벨 2·3은 다른 연구" % Balance.BUILDINGS[base]["name"])
 	fails += _check(Balance.level_tech(Balance.HOUSE, 2) == "settlement" and Balance.level_tech(Balance.MANSION, 2) == "", "집 레벨 2는 정착, 진화 건물은 잠금 없음")
-	# 같은 칸(열·줄)에 두 연구가 겹치지 않는다
-	var spots: Dictionary = {}
+	# 가지식 트리: 핵심 35 + 작은 노드 13, 부모 하나·같은 가지, 건물 레벨 2는 깊이 2 이하·레벨 3은 깊이 3 이하 (기획서 5.4)
+	var small: int = 0
 	for id: String in Balance.TECHS:
-		var k: Vector2i = Vector2i(Balance.TECHS[id]["col"], Balance.TECHS[id]["row"])
-		fails += _check(not spots.has(k) and k.y < Balance.TECH_ROWS and k.x < Balance.TECH_COLS, "%s 자리 겹침·범위 밖 %s" % [id, k])
-		spots[k] = id
+		small += 1 if Balance.TECHS[id].has("bonus") else 0
+		var pre: Array = Balance.tech_prereqs(id)
+		fails += _check(id == "settlement" or (pre.size() == 1 and (pre[0] == "settlement" or Balance.TECHS[pre[0]]["branch"] == Balance.TECHS[id]["branch"]) and Balance.TECH_BRANCHES.has(Balance.TECHS[id]["branch"])), "%s 부모 하나, 같은 가지" % id)
+	fails += _check(Balance.TECHS.size() == 48 and small == 13, "핵심 35 + 작은 노드 13 (%d, %d)" % [Balance.TECHS.size(), small])
+	for base: int in Balance.LEVEL_TECHS:
+		var late: int = 1 if base == Balance.TOWER else 0 # 방어탑은 해금(궁술)이 깊이 2라 한 칸씩 뒤
+		fails += _check((Balance.tech_depth(Balance.level_tech(base, 2)) <= 2 + late and Balance.tech_depth(Balance.level_tech(base, 3)) <= 3 + late) or base == Balance.TRADING_POST or base == Balance.OBSERVATORY, "%s 레벨 연구 깊이" % Balance.BUILDINGS[base]["name"])
+	fails += _check(Balance.tech_cost("settlement") == 1 and Balance.tech_cost("irrigation") == 1 and Balance.tech_cost("waterwheel") == 2 and Balance.tech_cost("windmill") == 3, "비용: 깊이 0~2 1점, 3~4 2점, 5 이상 3점")
+	fails += _check(is_equal_approx(Balance.tech_bonus({"s_farm1": true, "s_farm2": true, "tools": true}, "farm"), 0.1), "작은 노드 보너스는 더한다")
 	fails += _check(Balance.BUILDINGS[Balance.LIBRARY]["tech"] == "writing" and Balance.level_tech(Balance.LIBRARY, 2) == "philosophy" and Balance.level_tech(Balance.LIBRARY, 3) == "astronomy", "도서관: 문자 해금, 철학 레벨 2, 천문학 레벨 3")
-	fails += _check(Balance.TECH_ROWS == 5 and not Balance.TECHS.has("medicine") and not Balance.TECHS.has("ramming") and not Balance.TECHS.has("arch"), "최대 5줄, 의학·충각·아치 구조 없음")
+	fails += _check(not Balance.TECHS.has("medicine") and not Balance.TECHS.has("ramming") and not Balance.TECHS.has("arch"), "의학·충각·아치 구조 없음")
 	# 수입 효과
 	var f: Field = _island()
 	f.build(Balance.HOUSE, Vector2i(5, 5))
