@@ -13,14 +13,14 @@ var fullscreen_check: CheckButton
 static func solid_style() -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.1, 0.16, 0.97)
-	sb.set_content_margin_all(16)
+	sb.set_content_margin_all(12)
 	return sb
 
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", solid_style())
 	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	add_child(box)
 	var title: Label = Label.new()
 	title.text = "설정"
@@ -35,7 +35,7 @@ func _ready() -> void:
 	box.add_child(fullscreen_check)
 	var back: Button = Button.new()
 	back.text = "닫기"
-	back.custom_minimum_size = Vector2(220, 40)
+	back.custom_minimum_size = Vector2(170, 30)
 	back.pressed.connect(close)
 	box.add_child(back)
 
@@ -49,18 +49,18 @@ func _slider(box: VBoxContainer, label: String, key: String) -> HSlider:
 	var row: HBoxContainer = HBoxContainer.new()
 	var l: Label = Label.new()
 	l.text = label
-	l.custom_minimum_size = Vector2(80, 0)
+	l.custom_minimum_size = Vector2(60, 0)
 	row.add_child(l)
 	var s: HSlider = HSlider.new()
 	s.min_value = 0
 	s.max_value = 100
 	s.step = 5
 	s.value = float(SaveManager.settings[key]) * 100.0
-	s.custom_minimum_size = Vector2(220, 24)
+	s.custom_minimum_size = Vector2(170, 18)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var pct: Label = Label.new()
 	pct.text = "%d%%" % int(s.value)
-	pct.custom_minimum_size = Vector2(56, 0)
+	pct.custom_minimum_size = Vector2(44, 0)
 	s.value_changed.connect(func(v: float) -> void:
 		pct.text = "%d%%" % int(v)
 		SaveManager.set_setting(key, v / 100.0))
