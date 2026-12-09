@@ -26,7 +26,8 @@ const BUILD_ICON: float = 26.0
 const CATEGORY_SIZE: float = 36.0 ## 카테고리 아이콘 버튼 한 변
 const BUILD_BUTTON: float = 48.0 ## 건물 버튼 한 변
 const SIDE_LIFT: float = 110.0 ## 도시 목록을 건설 메뉴와 펼친 줄 위로 올리는 높이
-const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B] ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
+const CATEGORY_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]
+const TECH_LINE_COLORS: Array[Color] = [Color(0.45, 0.45, 0.5), Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 0.5)] ## 연구 선: 못 함·할 수 있음·마침 (기획서 5.4) ## 건설 카테고리 단축키, CATEGORIES 순서 (기획서 7.2)
 const LOG_MAX: int = 3 ## 알림 로그에 남기는 개수
 const LOG_LIFE: int = 6000 ## 알림이 사라지기까지(밀리초, 실제 시간)
 const ENEMY_ICONS: Dictionary = {Balance.U_PIRATE: "pirate", Balance.U_CROSSBOW: "crossbow", Balance.U_AXE: "axe", Balance.U_SHIELD: "shield", Balance.U_CAPTAIN: "captain"}
@@ -1771,14 +1772,16 @@ func _damage_text(c: Vector2i) -> String:
 	return text
 
 
-## 부모에서 자식으로 직선을 긋는다. 마친 부모의 선은 밝게, 어두운 선 위에 그린다 (기획서 5.4)
+## 부모에서 자식으로 직선을 긋는다. 자식이 마친 연구면 초록, 지금 연구할 수 있으면 노랑, 아니면 회색. 밝은 선을 위에 그린다 (기획서 5.4)
 func _draw_tech_lines() -> void:
-	for lit: bool in [false, true]:
+	for step: int in 3:
 		for id in Balance.TECHS:
+			var st: int = 2 if GameState.has_tech(id) else (1 if GameState.can_research(id) else 0)
+			if st != step:
+				continue
 			for pre: String in Balance.tech_prereqs(id):
-				if GameState.has_tech(pre) == lit:
-					tech_lines.draw_line(tech_xy[pre], tech_xy[id], Color(0.5, 0.9, 0.5) if lit else Color(0.45, 0.45, 0.5), 2.0)
-	# 아이콘 뒤 테두리: 마친 연구 초록, 고른 연구 노랑 (기획서 5.4)
+				tech_lines.draw_line(tech_xy[pre], tech_xy[id], TECH_LINE_COLORS[st], 2.0)
+	# 아이콘 뒤 테두리: 마친 연구 초록, 고른 연구 흰색 (기획서 5.4)
 	for id: String in Balance.TECHS:
 		var done: bool = GameState.has_tech(id)
 		if not done and id != selected_tech:
@@ -1790,7 +1793,7 @@ func _draw_tech_lines() -> void:
 			pts = [c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r), c + Vector2(-r, -r)]
 		else:
 			pts = [c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]
-		tech_lines.draw_polyline(pts, Color(1.0, 0.9, 0.3) if id == selected_tech else Color(0.4, 1.0, 0.4), 2.0)
+		tech_lines.draw_polyline(pts, Color.WHITE if id == selected_tech else Color(0.4, 1.0, 0.4), 2.0)
 
 
 ## 가지마다 바깥으로 자라는 나무 모양 자리: 잎 노드를 나란히 한 칸씩, 부모는 자식들의 가운데 (기획서 5.4)
